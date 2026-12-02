@@ -39,7 +39,7 @@ export function DisplayControls({
         <span className="block text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
           Font &amp; Script
         </span>
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="space-y-1">
           {FONT_OPTIONS.map((font) => {
             const active = display.fontFamily === font.id;
             return (
@@ -48,25 +48,36 @@ export function DisplayControls({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onUpdateDisplay({ fontFamily: font.id })}
-                className={`rounded border px-2.5 py-2 text-left transition ${
+                className={`flex w-full items-center justify-between gap-2 rounded border px-2.5 py-2 text-left transition ${
                   active
                     ? "border-zinc-200 bg-zinc-100 text-zinc-950"
                     : "border-[#262934] bg-[#15171d] text-zinc-200 hover:border-zinc-500"
                 }`}
               >
-                <div
-                  className="text-xs font-semibold"
-                  style={{ fontFamily: font.cssFamily }}
-                >
-                  {font.label}
+                <div className="min-w-0">
+                  <div
+                    className="truncate text-xs font-medium"
+                    style={{ fontFamily: font.cssFamily }}
+                  >
+                    {font.label}
+                  </div>
+                  <div
+                    className={`truncate text-[10px] ${
+                      active ? "text-zinc-700" : "text-zinc-500"
+                    }`}
+                  >
+                    {font.note}
+                  </div>
                 </div>
-                <div
-                  className={`mt-0.5 text-[10px] ${
-                    active ? "text-zinc-700" : "text-zinc-500"
+                <span
+                  aria-hidden="true"
+                  style={{ fontFamily: font.cssFamily }}
+                  className={`shrink-0 text-sm ${
+                    active ? "text-zinc-900" : "text-zinc-400"
                   }`}
                 >
-                  {font.note}
-                </div>
+                  Aa
+                </span>
               </button>
             );
           })}

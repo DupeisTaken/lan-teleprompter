@@ -28,6 +28,7 @@ export type DisplayTheme = z.infer<typeof DisplayThemeSchema>;
 
 export const FontFamilySchema = z.enum([
   "system-sans",
+  "hyperlegible",
   "cjk-sans",
   "editorial-serif",
   "mono-cue",

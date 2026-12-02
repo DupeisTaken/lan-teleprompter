@@ -145,7 +145,7 @@ export function StudioPreviewPane({
         progress={progress}
         isPlaying={snapshot.playback.isPlaying}
         manualMode={snapshot.playback.manualMode}
-        previewScale={0.82}
+        previewScale={0.8}
         onManualSeek={onManualSeek}
         className="min-h-[340px] flex-1"
       />

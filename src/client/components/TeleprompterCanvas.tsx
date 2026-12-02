@@ -11,7 +11,7 @@ import {
 } from "react";
 import { clampProgress } from "../../shared/playback.js";
 import type { DisplaySettings, DisplayTheme } from "../../shared/protocol.js";
-import { getFontCssFamily } from "../lib/fonts.js";
+import { getFontOption } from "../lib/fonts.js";
 
 const THEME_STYLES: Record<
   DisplayTheme,
@@ -24,25 +24,25 @@ const THEME_STYLES: Record<
   }
 > = {
   "studio-dark": {
-    bg: "bg-[#08090b]",
-    text: "text-[#f3f4f6]",
+    bg: "bg-[#090a0c]",
+    text: "text-[#e8eaee]",
     muted: "text-zinc-500",
     anchor: "text-red-500",
-    fadeColor: "8, 9, 11",
+    fadeColor: "9, 10, 12",
   },
   "paper-light": {
-    bg: "bg-[#f8f8f7]",
-    text: "text-[#111214]",
+    bg: "bg-[#f7f7f5]",
+    text: "text-[#141518]",
     muted: "text-zinc-400",
     anchor: "text-red-600",
-    fadeColor: "248, 248, 247",
+    fadeColor: "247, 247, 245",
   },
   "amber-contrast": {
-    bg: "bg-[#08090b]",
-    text: "text-[#f5c451]",
+    bg: "bg-[#090a0c]",
+    text: "text-[#f2c14e]",
     muted: "text-amber-900",
-    anchor: "text-[#f5c451]",
-    fadeColor: "8, 9, 11",
+    anchor: "text-[#f2c14e]",
+    fadeColor: "9, 10, 12",
   },
 };
 
@@ -149,7 +149,7 @@ export function TeleprompterCanvas({
   const translateY = -(effectiveProgress * maxScrollPx);
 
   const theme = THEME_STYLES[display.theme];
-  const fontCss = getFontCssFamily(display.fontFamily);
+  const fontOption = getFontOption(display.fontFamily);
 
   const fadeMaskStyle = useMemo<CSSProperties>(() => {
     const fade = Math.min(42, Math.max(0, display.fadeDepthPct));
@@ -361,14 +361,16 @@ export function TeleprompterCanvas({
             ref={textRef}
             dir={display.textDirection}
             style={{
-              fontFamily: fontCss,
+              fontFamily: fontOption.cssFamily,
+              fontWeight: fontOption.weight,
               fontSize: `${effectiveFontSize}px`,
               lineHeight: display.lineHeight,
               lineBreak: display.fontFamily === "cjk-sans" ? "strict" : "auto",
-              letterSpacing:
-                display.fontFamily === "cjk-sans" ? "0.015em" : "-0.01em",
+              letterSpacing: fontOption.letterSpacing,
+              fontOpticalSizing: "auto",
+              fontKerning: "normal",
             }}
-            className={`mx-auto max-w-5xl font-medium break-words whitespace-pre-wrap ${theme.text}`}
+            className={`mx-auto max-w-4xl font-normal break-words whitespace-pre-wrap ${theme.text}`}
           >
             {paragraphs.length === 0 ? (
               <p className={`italic ${theme.muted}`}>

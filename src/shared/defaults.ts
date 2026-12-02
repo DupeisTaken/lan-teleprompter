@@ -1,9 +1,9 @@
 import type { DisplaySettings, Draft, PlaybackState } from "./protocol.js";
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
-  fontSizePx: 48,
-  lineHeight: 1.5,
-  horizontalPaddingPct: 10,
+  fontSizePx: 44,
+  lineHeight: 1.55,
+  horizontalPaddingPct: 12,
   fadeDepthPct: 28,
   mirrorHorizontal: false,
   mirrorVertical: false,
