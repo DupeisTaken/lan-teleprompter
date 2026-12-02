@@ -1,0 +1,299 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ServerMessageSchema,
+  type ClientMessage,
+  type ClientRole,
+  type DisplaySettingsPatch,
+  type TeleprompterSnapshot,
+} from "../../shared/protocol.js";
+import {
+  copyDraftApi,
+  createDraftApi,
+  deleteDraftApi,
+  fetchInitialState,
+  selectDraftApi,
+  updateDraftApi,
+} from "../lib/api.js";
+
+export type ConnectionStatus = "connecting" | "connected" | "reconnecting";
+
+function detectDeviceName(role: ClientRole): string {
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const label = role === "display" ? "Display" : "Controller";
+  if (/iPad/i.test(ua)) return `iPad ${label}`;
+  if (/iPhone/i.test(ua)) return `iPhone ${label}`;
+  if (/Android/i.test(ua)) return `Android ${label}`;
+  if (/Mac/i.test(ua)) return `Mac ${label}`;
+  if (/Windows/i.test(ua)) return `Windows ${label}`;
+  return `LAN ${label}`;
+}
+
+export interface TeleprompterClientApi {
+  snapshot: TeleprompterSnapshot | null;
+  status: ConnectionStatus;
+  latencyMs: number | null;
+  clockOffsetMs: number;
+  errorMessage: string | null;
+  setPlayback: (update: {
+    isPlaying?: boolean;
+    manualMode?: boolean;
+    wordsPerMinute?: number;
+  }) => void;
+  seekProgress: (progress: number, pauseIfPlaying?: boolean) => void;
+  nudgeProgress: (deltaProgress: number) => void;
+  resetPlayback: () => void;
+  updateDisplay: (patch: DisplaySettingsPatch) => void;
+  pushLiveScript: (draftId: string, title: string, content: string) => void;
+  selectDraft: (draftId: string, resetScroll?: boolean) => Promise<void>;
+  createDraft: (title: string, content: string) => Promise<void>;
+  saveDraft: (id: string, title: string, content: string) => Promise<void>;
+  saveDraftCopy: (
+    sourceId: string,
+    options?: { title?: string; content?: string; selectImmediately?: boolean },
+  ) => Promise<void>;
+  deleteDraft: (id: string) => Promise<void>;
+}
+
+export function useTeleprompterClient(role: ClientRole): TeleprompterClientApi {
+  const [snapshot, setSnapshot] = useState<TeleprompterSnapshot | null>(null);
+  const [status, setStatus] = useState<ConnectionStatus>("connecting");
+  const [latencyMs, setLatencyMs] = useState<number | null>(null);
+  const [clockOffsetMs, setClockOffsetMs] = useState<number>(0);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const pingIntervalRef = useRef<number | null>(null);
+  const unmountedRef = useRef(false);
+
+  const sendMessage = useCallback((message: ClientMessage) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(message));
+    }
+  }, []);
+
+  useEffect(() => {
+    unmountedRef.current = false;
+
+    void fetchInitialState()
+      .then((initial) => {
+        if (!unmountedRef.current) {
+          setSnapshot((prev) => prev ?? initial);
+          setClockOffsetMs(initial.serverTimeMs - Date.now());
+        }
+      })
+      .catch(() => {
+        // WebSocket connect will hydrate state once server is reachable
+      });
+
+    const connect = () => {
+      if (unmountedRef.current) return;
+
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+
+      ws.addEventListener("open", () => {
+        if (unmountedRef.current) return;
+        setStatus("connected");
+        setErrorMessage(null);
+
+        ws.send(
+          JSON.stringify({
+            type: "hello",
+            role,
+            name: detectDeviceName(role),
+          } satisfies ClientMessage),
+        );
+
+        const sendPing = () => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(
+              JSON.stringify({
+                type: "ping",
+                clientSentAtMs: Date.now(),
+              } satisfies ClientMessage),
+            );
+          }
+        };
+
+        sendPing();
+        pingIntervalRef.current = window.setInterval(sendPing, 5000);
+      });
+
+      ws.addEventListener("message", (event) => {
+        if (unmountedRef.current) return;
+        try {
+          const parsed = ServerMessageSchema.safeParse(
+            JSON.parse(String(event.data)),
+          );
+          if (!parsed.success) return;
+
+          const msg = parsed.data;
+          if (msg.type === "state:snapshot") {
+            setSnapshot(msg.snapshot);
+          } else if (msg.type === "pong") {
+            const now = Date.now();
+            const rtt = Math.max(0, now - msg.clientSentAtMs);
+            const estimatedOffset = msg.serverTimeMs + rtt / 2 - now;
+            setLatencyMs(Math.round(rtt));
+            setClockOffsetMs((prev) =>
+              prev === 0 ? estimatedOffset : prev * 0.7 + estimatedOffset * 0.3,
+            );
+          } else if (msg.type === "error") {
+            setErrorMessage(msg.message);
+          }
+        } catch {
+          // ignore malformed messages
+        }
+      });
+
+      ws.addEventListener("close", () => {
+        if (pingIntervalRef.current !== null) {
+          window.clearInterval(pingIntervalRef.current);
+          pingIntervalRef.current = null;
+        }
+        if (unmountedRef.current) return;
+        setStatus("reconnecting");
+        reconnectTimerRef.current = window.setTimeout(connect, 1200);
+      });
+
+      ws.addEventListener("error", () => {
+        ws.close();
+      });
+    };
+
+    connect();
+
+    return () => {
+      unmountedRef.current = true;
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+      }
+      if (pingIntervalRef.current !== null) {
+        window.clearInterval(pingIntervalRef.current);
+      }
+      wsRef.current?.close();
+      wsRef.current = null;
+    };
+  }, [role]);
+
+  const setPlayback = useCallback(
+    (update: {
+      isPlaying?: boolean;
+      manualMode?: boolean;
+      wordsPerMinute?: number;
+    }) => {
+      sendMessage({ type: "playback:set", ...update });
+    },
+    [sendMessage],
+  );
+
+  const seekProgress = useCallback(
+    (progress: number, pauseIfPlaying = false) => {
+      const clamped = Math.min(1, Math.max(0, progress));
+      sendMessage({
+        type: "playback:seek",
+        progress: clamped,
+        pauseIfPlaying,
+      });
+    },
+    [sendMessage],
+  );
+
+  const nudgeProgress = useCallback(
+    (deltaProgress: number) => {
+      sendMessage({ type: "playback:nudge", deltaProgress });
+    },
+    [sendMessage],
+  );
+
+  const resetPlayback = useCallback(() => {
+    sendMessage({ type: "playback:reset" });
+  }, [sendMessage]);
+
+  const updateDisplay = useCallback(
+    (patch: DisplaySettingsPatch) => {
+      sendMessage({ type: "display:update", patch });
+    },
+    [sendMessage],
+  );
+
+  const pushLiveScript = useCallback(
+    (draftId: string, title: string, content: string) => {
+      sendMessage({
+        type: "script:live-update",
+        draftId,
+        title,
+        content,
+      });
+    },
+    [sendMessage],
+  );
+
+  const selectDraft = useCallback(
+    async (draftId: string, resetScroll = true) => {
+      const result = await selectDraftApi(draftId, resetScroll);
+      setSnapshot(result.snapshot);
+    },
+    [],
+  );
+
+  const createDraft = useCallback(async (title: string, content: string) => {
+    const result = await createDraftApi({
+      title,
+      content,
+      selectImmediately: true,
+    });
+    setSnapshot(result.snapshot);
+  }, []);
+
+  const saveDraft = useCallback(
+    async (id: string, title: string, content: string) => {
+      const result = await updateDraftApi(id, { title, content });
+      setSnapshot(result.snapshot);
+    },
+    [],
+  );
+
+  const saveDraftCopy = useCallback(
+    async (
+      sourceId: string,
+      options?: {
+        title?: string;
+        content?: string;
+        selectImmediately?: boolean;
+      },
+    ) => {
+      const result = await copyDraftApi(sourceId, options);
+      setSnapshot(result.snapshot);
+    },
+    [],
+  );
+
+  const deleteDraft = useCallback(async (id: string) => {
+    const result = await deleteDraftApi(id);
+    setSnapshot(result.snapshot);
+  }, []);
+
+  return {
+    snapshot,
+    status,
+    latencyMs,
+    clockOffsetMs,
+    errorMessage,
+    setPlayback,
+    seekProgress,
+    nudgeProgress,
+    resetPlayback,
+    updateDisplay,
+    pushLiveScript,
+    selectDraft,
+    createDraft,
+    saveDraft,
+    saveDraftCopy,
+    deleteDraft,
+  };
+}

@@ -1,0 +1,242 @@
+name: PR Size
+
+on:
+  pull_request_target:
+    types:
+      [
+        opened,
+        reopened,
+        synchronize,
+        edited,
+        ready_for_review,
+        converted_to_draft,
+      ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-size-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # The privileged job only reads PR commits as git data. Never check out or
+      # execute PR code, install its dependencies, or restore its caches here.
+      - name: Checkout base repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - name: Sync PR size label
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { execFileSync } = require("node:child_process");
+            const repo = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const pullParams = { ...repo, pull_number: issue_number };
+            const { data: pr } = await github.rest.pulls.get(pullParams);
+            if (pr.state !== "open") return;
+
+            const sizes = [
+              { name: "code:XS", limit: 10, color: "0e8a16", range: "0-9" },
+              { name: "code:S", limit: 30, color: "5ebd3e", range: "10-29" },
+              { name: "code:M", limit: 100, color: "fbca04", range: "30-99" },
+              { name: "code:L", limit: 500, color: "fe7d37", range: "100-499" },
+              { name: "code:XL", limit: 1000, color: "d93f0b", range: "500-999" },
+              { name: "code:XXL", limit: Infinity, color: "b60205", range: "1,000+" },
+            ];
+            // Documentation shares code-size thresholds/colors, folding 1-9 into
+            // S because the docs family intentionally has no XS or zero label.
+            const documentationSizes = sizes.slice(1).map((size) => ({
+              ...size,
+              name: size.name.replace("code:", "docs:"),
+              range: size.name === "code:S" ? "1-29" : size.range,
+            }));
+            const definitions = sizes
+              .map(({ name, color, range }) => ({
+                name,
+                color,
+                description: `${range} effective changed lines (excludes tests and docs).`,
+              }))
+              .concat(
+                documentationSizes.map(({ name, color, range }) => ({
+                  name,
+                  color,
+                  description: `${range} documentation changed lines.`,
+                })),
+              );
+            const managedNames = new Set([
+              ...definitions.map(({ name }) => name),
+              ...sizes.map(({ name }) => name.replace("code:", "size:")),
+            ]);
+            const git = (...args) =>
+              execFileSync("git", args, {
+                encoding: "utf8",
+                maxBuffer: 32 * 1024 * 1024,
+              });
+            const headRef = `refs/remotes/pr-size/${issue_number}`;
+            git("fetch", "--no-tags", "origin", pr.base.sha);
+            let usedExactHead = false;
+            try {
+              git(
+                "fetch",
+                "--no-tags",
+                "origin",
+                `+refs/pull/${issue_number}/head:${headRef}`,
+              );
+            } catch {
+              // Fetch only the API's immutable commit from the trusted origin;
+              // never substitute a branch tip, merge ref, or PR-controlled remote.
+              core.info(
+                "PR ref fetch failed; fetching the exact API head SHA from origin.",
+              );
+              git("fetch", "--no-tags", "origin", `+${pr.head.sha}:${headRef}`);
+              usedExactHead = true;
+            }
+            if (git("rev-parse", headRef).trim() !== pr.head.sha) {
+              if (usedExactHead) {
+                throw new Error("Fetched commit does not match the API head SHA.");
+              }
+              core.info("PR changed during fetch; the newer event will label it.");
+              return;
+            }
+
+            // Three-dot diff measures this PR from its merge base, including stacked
+            // branches. Whitespace, blank lines, and binary files add no line count.
+            const diffArgs = [
+              "diff",
+              "--numstat",
+              "--ignore-all-space",
+              "--ignore-blank-lines",
+              `${pr.base.sha}...${pr.head.sha}`,
+            ];
+            const testExclusions = [
+              ":(glob,exclude)**/__tests__/**",
+              ":(glob,exclude)**/test/**",
+              ":(glob,exclude)**/tests/**",
+              ":(glob,exclude)**/*.test.*",
+              ":(glob,exclude)**/*.spec.*",
+              ":(glob,exclude)scripts/smoke-*",
+            ];
+            const documentationPaths = ["docs/**", "**/README.md", "**/AGENTS.md"];
+            const documentationPathspecs = (exclude = false) =>
+              documentationPaths.map(
+                (path) => `:(top,glob${exclude ? ",exclude" : ""})${path}`,
+              );
+            const sumLines = (numstat) =>
+              numstat
+                .split("\n")
+                .filter(Boolean)
+                .reduce((total, line) => {
+                  const [added, removed] = line.split("\t");
+                  return (
+                    total +
+                    (Number.parseInt(added, 10) || 0) +
+                    (Number.parseInt(removed, 10) || 0)
+                  );
+                }, 0);
+            const total = sumLines(git(...diffArgs));
+            const effective = sumLines(
+              git(
+                ...diffArgs,
+                "--",
+                ".",
+                ...testExclusions,
+                ...documentationPathspecs(true),
+              ),
+            );
+            const nextLabel = sizes.find(({ limit }) => effective < limit).name;
+            const documentation = sumLines(
+              git(...diffArgs, "--", ...documentationPathspecs()),
+            );
+            const nextDocumentationLabel =
+              documentation > 0
+                ? documentationSizes.find(({ limit }) => documentation < limit)
+                    .name
+                : null;
+            const desiredLabels = new Set([nextLabel]);
+            if (nextDocumentationLabel) {
+              desiredLabels.add(nextDocumentationLabel);
+            }
+
+            const { data: latest } = await github.rest.pulls.get(pullParams);
+            if (
+              latest.state !== "open" ||
+              latest.head.sha !== pr.head.sha ||
+              latest.base.sha !== pr.base.sha
+            ) {
+              core.info("PR changed during sizing; skipping stale labels.");
+              return;
+            }
+
+            // Bootstrap labels on first use; reconcile their color/description later.
+            for (const { name, color, description } of definitions) {
+              const label = { ...repo, name, color, description };
+              let existing;
+              try {
+                ({ data: existing } = await github.rest.issues.getLabel({
+                  ...repo,
+                  name,
+                }));
+              } catch (error) {
+                if (error.status !== 404) throw error;
+                try {
+                  await github.rest.issues.createLabel(label);
+                  continue;
+                } catch (createError) {
+                  if (createError.status !== 422) throw createError;
+                  ({ data: existing } = await github.rest.issues.getLabel({
+                    ...repo,
+                    name,
+                  }));
+                }
+              }
+              if (
+                existing.color !== color ||
+                existing.description !== label.description
+              ) {
+                await github.rest.issues.updateLabel(label);
+              }
+            }
+
+            const labels = await github.paginate(
+              github.rest.issues.listLabelsOnIssue,
+              { ...repo, issue_number, per_page: 100 },
+            );
+            const missingLabels = [...desiredLabels].filter(
+              (name) => !labels.some((label) => label.name === name),
+            );
+            if (missingLabels.length > 0) {
+              await github.rest.issues.addLabels({
+                ...repo,
+                issue_number,
+                labels: missingLabels,
+              });
+            }
+            for (const { name } of labels) {
+              if (!managedNames.has(name) || desiredLabels.has(name)) continue;
+              try {
+                await github.rest.issues.removeLabel({
+                  ...repo,
+                  issue_number,
+                  name,
+                });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+            }
+            core.info(
+              `PR #${issue_number}: ${total} total lines, ${total - effective} excluded lines, ` +
+                `${effective} effective lines -> ${nextLabel}; ${documentation} documentation lines -> ` +
+                `${nextDocumentationLabel ?? "none"}`,
+            );

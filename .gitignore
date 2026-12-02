@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Local runtime data (speech drafts & persisted studio state)
+data/*.json
+data/*.tmp
+
+# Logs & caches
+*.log
+npm-debug.log*
+.eslintcache
+.prettiercache
+coverage/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
