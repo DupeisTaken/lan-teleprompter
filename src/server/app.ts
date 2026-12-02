@@ -1,0 +1,215 @@
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import express, { type Express } from "express";
+import { WebSocketServer } from "ws";
+import {
+  CopyDraftInputSchema,
+  CreateDraftInputSchema,
+  UpdateDraftInputSchema,
+} from "../shared/protocol.js";
+import { getLanNetworkInfo } from "./network.js";
+import { TeleprompterStore } from "./store.js";
+import { TeleprompterHub } from "./ws.js";
+
+export interface CreateServerOptions {
+  dataFilePath?: string;
+  port?: number;
+  host?: string;
+  clientDistDir?: string;
+}
+
+export interface TeleprompterServerInstance {
+  app: Express;
+  httpServer: http.Server;
+  wss: WebSocketServer;
+  store: TeleprompterStore;
+  hub: TeleprompterHub;
+  start: () => Promise<{ port: number; host: string }>;
+  stop: () => Promise<void>;
+}
+
+export async function createTeleprompterServer(
+  options: CreateServerOptions = {},
+): Promise<TeleprompterServerInstance> {
+  const dataFilePath =
+    options.dataFilePath ??
+    path.resolve(process.cwd(), "data", "studio-state.json");
+  const port = options.port ?? Number(process.env.PORT ?? 3000);
+  const host = options.host ?? process.env.HOST ?? "0.0.0.0";
+  const clientDistDir =
+    options.clientDistDir ?? path.resolve(process.cwd(), "dist", "client");
+
+  const store = new TeleprompterStore(dataFilePath);
+  await store.load();
+
+  const hub = new TeleprompterHub(store);
+  const app = express();
+  app.use(express.json({ limit: "2mb" }));
+
+  let boundPort = port;
+
+  app.get("/api/health", (_req, res) => {
+    res.json({
+      ok: true,
+      serverTimeMs: Date.now(),
+      clientsCount: hub.getConnectedClientsCount(),
+    });
+  });
+
+  app.get("/api/network", (_req, res) => {
+    res.json(getLanNetworkInfo(boundPort));
+  });
+
+  app.get("/api/state", (_req, res) => {
+    res.json(hub.getSnapshot());
+  });
+
+  app.get("/api/drafts", (_req, res) => {
+    res.json({
+      activeDraftId: store.getActiveDraftId(),
+      drafts: store.listDrafts(),
+    });
+  });
+
+  app.post("/api/drafts", async (req, res) => {
+    const parsed = CreateDraftInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid draft payload",
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+    const draft = await store.createDraft(parsed.data);
+    if (parsed.data.selectImmediately !== false) {
+      hub.syncActiveDraftFromStore({ resetScroll: true });
+    } else {
+      hub.broadcastSnapshot();
+    }
+    res.status(201).json({ draft, snapshot: hub.getSnapshot() });
+  });
+
+  app.patch("/api/drafts/:id", async (req, res) => {
+    const parsed = UpdateDraftInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid draft update payload",
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+    const updated = await store.updateDraft(req.params.id, parsed.data);
+    if (!updated) {
+      res.status(404).json({ error: "Draft not found" });
+      return;
+    }
+    if (updated.id === store.getActiveDraftId()) {
+      hub.syncActiveDraftFromStore({ resetScroll: false });
+    } else {
+      hub.broadcastSnapshot();
+    }
+    res.json({ draft: updated, snapshot: hub.getSnapshot() });
+  });
+
+  app.post("/api/drafts/:id/copy", async (req, res) => {
+    const parsed = CopyDraftInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid copy payload",
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+    const copied = await store.copyDraft(req.params.id, parsed.data);
+    if (!copied) {
+      res.status(404).json({ error: "Source draft not found" });
+      return;
+    }
+    if (parsed.data.selectImmediately !== false) {
+      hub.syncActiveDraftFromStore({ resetScroll: false });
+    } else {
+      hub.broadcastSnapshot();
+    }
+    res.status(201).json({ draft: copied, snapshot: hub.getSnapshot() });
+  });
+
+  app.delete("/api/drafts/:id", async (req, res) => {
+    const wasActive = store.getActiveDraftId() === req.params.id;
+    const deleted = await store.deleteDraft(req.params.id);
+    if (!deleted) {
+      res.status(404).json({ error: "Draft not found" });
+      return;
+    }
+    if (wasActive) {
+      hub.syncActiveDraftFromStore({ resetScroll: true });
+    } else {
+      hub.broadcastSnapshot();
+    }
+    res.json({ ok: true, snapshot: hub.getSnapshot() });
+  });
+
+  app.post("/api/drafts/:id/select", async (req, res) => {
+    const selected = await store.selectDraft(req.params.id);
+    if (!selected) {
+      res.status(404).json({ error: "Draft not found" });
+      return;
+    }
+    const resetScroll = req.body?.resetScroll !== false;
+    hub.syncActiveDraftFromStore({ resetScroll });
+    res.json({ draft: selected, snapshot: hub.getSnapshot() });
+  });
+
+  const indexHtmlPath = path.join(clientDistDir, "index.html");
+  if (fs.existsSync(indexHtmlPath)) {
+    app.use(express.static(clientDistDir));
+    app.use((req, res, next) => {
+      if (
+        req.method !== "GET" ||
+        req.path.startsWith("/api/") ||
+        req.path === "/ws"
+      ) {
+        next();
+        return;
+      }
+      res.sendFile("index.html", { root: clientDistDir });
+    });
+  }
+
+  const httpServer = http.createServer(app);
+  const wss = new WebSocketServer({ server: httpServer, path: "/ws" });
+  hub.attach(wss);
+
+  const start = async () => {
+    await new Promise<void>((resolve, reject) => {
+      httpServer.once("error", reject);
+      httpServer.listen(port, host, () => {
+        httpServer.off("error", reject);
+        const addr = httpServer.address();
+        if (addr && typeof addr === "object") {
+          boundPort = addr.port;
+        }
+        resolve();
+      });
+    });
+    return { port: boundPort, host };
+  };
+
+  const stop = async () => {
+    for (const client of wss.clients) {
+      client.terminate();
+    }
+    await new Promise<void>((resolve) => wss.close(() => resolve()));
+    await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+  };
+
+  return {
+    app,
+    httpServer,
+    wss,
+    store,
+    hub,
+    start,
+    stop,
+  };
+}
