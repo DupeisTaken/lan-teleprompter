@@ -5,11 +5,9 @@ import {
   Pause,
   Play,
   RotateCcw,
-  Wifi,
-  WifiOff,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { countWords } from "../../shared/pace.js";
+import { analyzeSpeech } from "../../shared/pace.js";
 import { MAX_WPM, MIN_WPM } from "../../shared/protocol.js";
 import { useRafProgress } from "../hooks/useRafProgress.js";
 import { useTeleprompterClient } from "../hooks/useTeleprompterClient.js";
@@ -20,10 +18,12 @@ export function DisplayPage() {
   const client = useTeleprompterClient("display");
   const { snapshot, status, latencyMs, clockOffsetMs } = client;
 
-  const wordCount = snapshot ? countWords(snapshot.liveContent) : 0;
+  const weightedWords = snapshot
+    ? analyzeSpeech(snapshot.liveContent).weightedWords
+    : 0;
   const progress = useRafProgress(
     snapshot?.playback ?? null,
-    wordCount,
+    weightedWords,
     clockOffsetMs,
   );
 
@@ -51,7 +51,7 @@ export function DisplayPage() {
     };
   }, [revealHud]);
 
-  // Keyboard & presenter clicker controls on fullscreen display
+  // Keyboard & clicker controls on fullscreen display
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!snapshot) return;
@@ -103,8 +103,8 @@ export function DisplayPage() {
 
   if (!snapshot) {
     return (
-      <div className="flex h-full items-center justify-center bg-black text-sm text-zinc-400">
-        Connecting to LAN Teleprompter host...
+      <div className="flex h-full items-center justify-center bg-[#08090b] font-mono text-xs text-zinc-400">
+        Connecting...
       </div>
     );
   }
@@ -123,7 +123,7 @@ export function DisplayPage() {
     <div
       onMouseMove={revealHud}
       onTouchStart={revealHud}
-      className="relative flex h-full w-full flex-col overflow-hidden bg-black"
+      className="relative flex h-full w-full flex-col overflow-hidden bg-[#08090b]"
     >
       <TeleprompterCanvas
         content={snapshot.liveContent}
@@ -136,13 +136,13 @@ export function DisplayPage() {
         className="h-full w-full flex-1"
       />
 
-      {/* Auto-hiding minimal HUD */}
+      {/* Minimal auto-hiding HUD */}
       <div
-        className={`pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between p-4 transition-opacity duration-300 ${
+        className={`pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between p-3.5 transition-opacity duration-300 ${
           hudVisible ? "opacity-100" : "opacity-0"
         }`}
       >
-        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950/85 px-3 py-1.5 text-xs text-zinc-200 backdrop-blur-md">
+        <div className="pointer-events-auto flex items-center gap-2.5 rounded border border-[#262934] bg-[#101116]/90 px-3 py-1.5 text-xs text-zinc-200">
           <a
             href="/"
             className="inline-flex items-center gap-1 text-zinc-300 transition hover:text-white"
@@ -150,28 +150,30 @@ export function DisplayPage() {
             <ArrowLeft className="h-3.5 w-3.5" />
             Studio
           </a>
-          <span className="text-zinc-700">|</span>
-          <span className="inline-flex items-center gap-1.5">
-            {status === "connected" ? (
-              <Wifi className="h-3 w-3 text-emerald-400" />
-            ) : (
-              <WifiOff className="h-3 w-3 text-amber-400" />
-            )}
-            <span className="tabular-nums">
-              {snapshot.playback.wordsPerMinute} WPM
-              {latencyMs !== null ? ` · ${latencyMs}ms` : ""}
-            </span>
+          <span className="h-3 w-px bg-[#2a2d38]" />
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                status === "connected" ? "bg-emerald-500" : "bg-amber-500"
+              }`}
+            />
+            {snapshot.playback.wordsPerMinute} WPM
+            {latencyMs !== null ? ` · ${latencyMs}ms` : ""}
           </span>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950/85 p-1.5 backdrop-blur-md">
+        <div className="pointer-events-auto flex items-center gap-1 rounded border border-[#262934] bg-[#101116]/90 p-1">
           <button
             type="button"
             onClick={() =>
               client.setPlayback({ isPlaying: !snapshot.playback.isPlaying })
             }
             title="Play / Pause (Space)"
-            className="rounded-full bg-sky-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-sky-400"
+            className={`rounded px-2.5 py-1 text-xs font-semibold transition ${
+              snapshot.playback.isPlaying
+                ? "bg-red-600 text-white hover:bg-red-500"
+                : "bg-zinc-100 text-zinc-950 hover:bg-white"
+            }`}
           >
             {snapshot.playback.isPlaying ? (
               <Pause className="h-3.5 w-3.5" />
@@ -183,7 +185,7 @@ export function DisplayPage() {
             type="button"
             onClick={() => client.resetPlayback()}
             title="Reset to Top (R)"
-            className="rounded-full p-1.5 text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
+            className="rounded p-1.5 text-zinc-300 transition hover:bg-[#1a1d26] hover:text-white"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -195,10 +197,10 @@ export function DisplayPage() {
               })
             }
             title="Mirror Horizontal (M)"
-            className={`rounded-full p-1.5 transition ${
+            className={`rounded p-1.5 transition ${
               snapshot.display.mirrorHorizontal
-                ? "bg-sky-500/20 text-sky-300"
-                : "text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                ? "bg-zinc-200 text-zinc-950"
+                : "text-zinc-300 hover:bg-[#1a1d26] hover:text-white"
             }`}
           >
             <FlipHorizontal2 className="h-3.5 w-3.5" />
@@ -207,7 +209,7 @@ export function DisplayPage() {
             type="button"
             onClick={toggleFullscreen}
             title="Toggle Fullscreen (F)"
-            className="rounded-full p-1.5 text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
+            className="rounded p-1.5 text-zinc-300 transition hover:bg-[#1a1d26] hover:text-white"
           >
             <Maximize2 className="h-3.5 w-3.5" />
           </button>

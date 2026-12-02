@@ -1,7 +1,6 @@
 import {
   ArrowDown,
   ArrowUp,
-  Gauge,
   Hand,
   Minus,
   Pause,
@@ -10,18 +9,13 @@ import {
   RotateCcw,
 } from "lucide-react";
 import {
-  countWords,
+  analyzeSpeech,
   estimateDurationSeconds,
   formatDuration,
 } from "../../shared/pace.js";
 import { MAX_WPM, MIN_WPM, type PlaybackState } from "../../shared/protocol.js";
 
-const SPEED_PRESETS = [
-  { label: "Slow", wpm: 100 },
-  { label: "Natural", wpm: 135 },
-  { label: "Brisk", wpm: 165 },
-  { label: "Fast", wpm: 200 },
-] as const;
+const SPEED_PRESETS = [100, 135, 165, 200] as const;
 
 export interface PlaybackControlsProps {
   playback: PlaybackState;
@@ -46,8 +40,11 @@ export function PlaybackControls({
   onNudge,
   onReset,
 }: PlaybackControlsProps) {
-  const words = countWords(liveContent);
-  const totalSec = estimateDurationSeconds(words, playback.wordsPerMinute);
+  const analysis = analyzeSpeech(liveContent);
+  const totalSec = estimateDurationSeconds(
+    analysis.weightedWords,
+    playback.wordsPerMinute,
+  );
 
   const adjustWpm = (delta: number) => {
     const next = Math.min(
@@ -58,39 +55,36 @@ export function PlaybackControls({
   };
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/75 p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Gauge className="h-4 w-4 text-sky-400" />
-          <h2 className="text-sm font-semibold text-zinc-100">
-            Playback &amp; Scrolling
-          </h2>
-        </div>
-        <span className="text-xs text-zinc-400 tabular-nums">
-          {words} words • ~{formatDuration(totalSec)}
+    <div className="border-b border-[#22252e] px-4 py-3.5">
+      <div className="mb-2.5 flex items-center justify-between">
+        <span className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+          Playback
+        </span>
+        <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+          {analysis.rawWords}w · {formatDuration(totalSec)}
         </span>
       </div>
 
-      {/* Primary Transport Row */}
-      <div className="grid grid-cols-3 gap-2">
+      {/* Primary Transport */}
+      <div className="grid grid-cols-3 gap-1.5">
         <button
           type="button"
           onClick={() => onSetPlayback({ isPlaying: !playback.isPlaying })}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+          className={`flex items-center justify-center gap-1.5 rounded px-3 py-2 text-xs font-semibold transition ${
             playback.isPlaying
-              ? "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
-              : "bg-sky-500 text-zinc-950 hover:bg-sky-400"
+              ? "bg-red-600 text-white hover:bg-red-500"
+              : "bg-zinc-100 text-zinc-950 hover:bg-white"
           }`}
         >
           {playback.isPlaying ? (
             <>
-              <Pause className="h-4 w-4" />
+              <Pause className="h-3.5 w-3.5" />
               Pause
             </>
           ) : (
             <>
-              <Play className="h-4 w-4" />
-              Auto-Scroll
+              <Play className="h-3.5 w-3.5" />
+              Play
             </>
           )}
         </button>
@@ -104,47 +98,44 @@ export function PlaybackControls({
             })
           }
           aria-pressed={playback.manualMode}
-          className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm font-medium transition ${
+          className={`flex items-center justify-center gap-1.5 rounded border px-3 py-2 text-xs font-medium transition ${
             playback.manualMode
-              ? "border-amber-400/60 bg-amber-500/15 text-amber-200"
-              : "border-zinc-700 bg-zinc-800/80 text-zinc-200 hover:bg-zinc-800"
+              ? "border-zinc-200 bg-zinc-200 text-zinc-950"
+              : "border-[#2a2d38] bg-[#171920] text-zinc-200 hover:border-zinc-500 hover:text-white"
           }`}
         >
-          <Hand className="h-4 w-4" />
+          <Hand className="h-3.5 w-3.5" />
           Manual
         </button>
 
         <button
           type="button"
           onClick={onReset}
-          className="flex items-center justify-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/80 px-3 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800"
+          className="flex items-center justify-center gap-1.5 rounded border border-[#2a2d38] bg-[#171920] px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-zinc-500 hover:text-white"
         >
-          <RotateCcw className="h-4 w-4" />
+          <RotateCcw className="h-3.5 w-3.5" />
           Top
         </button>
       </div>
 
-      {/* Scrolling Speed (WPM) */}
-      <div className="mt-4 space-y-2 border-t border-zinc-800/80 pt-3.5">
+      {/* Speed (WPM) */}
+      <div className="mt-3.5 space-y-1.5">
         <div className="flex items-center justify-between text-xs">
-          <label
-            htmlFor="speed-wpm-slider"
-            className="font-medium text-zinc-300"
-          >
-            Scrolling Speed
+          <label htmlFor="speed-wpm-slider" className="text-zinc-400">
+            Speed
           </label>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => adjustWpm(-5)}
               aria-label="Decrease scrolling speed by 5 WPM"
-              className="rounded border border-zinc-700 bg-zinc-800 p-1 text-zinc-300 transition hover:bg-zinc-700"
+              className="rounded border border-[#2a2d38] bg-[#171920] p-1 text-zinc-300 transition hover:border-zinc-500 hover:text-white"
             >
               <Minus className="h-3 w-3" />
             </button>
             <span
               data-testid="current-wpm-value"
-              className="min-w-[64px] text-center font-semibold text-sky-300 tabular-nums"
+              className="min-w-[68px] text-center font-mono text-xs font-semibold text-zinc-100 tabular-nums"
             >
               {playback.wordsPerMinute} WPM
             </span>
@@ -152,7 +143,7 @@ export function PlaybackControls({
               type="button"
               onClick={() => adjustWpm(5)}
               aria-label="Increase scrolling speed by 5 WPM"
-              className="rounded border border-zinc-700 bg-zinc-800 p-1 text-zinc-300 transition hover:bg-zinc-700"
+              className="rounded border border-[#2a2d38] bg-[#171920] p-1 text-zinc-300 transition hover:border-zinc-500 hover:text-white"
             >
               <Plus className="h-3 w-3" />
             </button>
@@ -169,53 +160,50 @@ export function PlaybackControls({
           onChange={(e) =>
             onSetPlayback({ wordsPerMinute: Number(e.target.value) })
           }
-          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-800 accent-sky-400"
+          className="studio-range w-full"
         />
 
-        <div className="grid grid-cols-4 gap-1.5 pt-0.5">
-          {SPEED_PRESETS.map((preset) => {
-            const active = Math.abs(playback.wordsPerMinute - preset.wpm) <= 2;
+        <div className="grid grid-cols-4 gap-1">
+          {SPEED_PRESETS.map((wpm) => {
+            const active = Math.abs(playback.wordsPerMinute - wpm) <= 2;
             return (
               <button
-                key={preset.wpm}
+                key={wpm}
                 type="button"
-                onClick={() => onSetPlayback({ wordsPerMinute: preset.wpm })}
-                className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                onClick={() => onSetPlayback({ wordsPerMinute: wpm })}
+                className={`rounded border py-1 font-mono text-[11px] tabular-nums transition ${
                   active
-                    ? "border-sky-400/60 bg-sky-500/15 text-sky-200"
-                    : "border-zinc-800 bg-zinc-950/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                    ? "border-zinc-300 bg-zinc-200 font-semibold text-zinc-950"
+                    : "border-[#252832] bg-[#14161c] text-zinc-400 hover:border-zinc-500 hover:text-zinc-100"
                 }`}
               >
-                {preset.label} · {preset.wpm}
+                {wpm}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Manual Scrubbing & Nudge */}
-      <div className="mt-4 space-y-2 border-t border-zinc-800/80 pt-3.5">
+      {/* Manual Position Scrubber */}
+      <div className="mt-3.5 space-y-1">
         <div className="flex items-center justify-between text-xs">
-          <label
-            htmlFor="manual-scroll-slider"
-            className="font-medium text-zinc-300"
-          >
-            Manual Scroll Position
+          <label htmlFor="manual-scroll-slider" className="text-zinc-400">
+            Position
           </label>
-          <span className="font-mono text-zinc-400 tabular-nums">
+          <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
             {Math.round(progress * 100)}%
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => onNudge(-0.06)}
             title="Scroll up 6%"
-            className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1.5 text-xs text-zinc-200 transition hover:bg-zinc-700"
+            aria-label="Scroll up"
+            className="inline-flex items-center justify-center rounded border border-[#2a2d38] bg-[#171920] px-2 py-1 text-zinc-300 transition hover:border-zinc-500 hover:text-white"
           >
             <ArrowUp className="h-3.5 w-3.5" />
-            Up
           </button>
 
           <input
@@ -225,17 +213,17 @@ export function PlaybackControls({
             max={1000}
             value={Math.round(progress * 1000)}
             onChange={(e) => onSeek(Number(e.target.value) / 1000)}
-            className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-zinc-800 accent-amber-400"
+            className="studio-range flex-1"
           />
 
           <button
             type="button"
             onClick={() => onNudge(0.06)}
             title="Scroll down 6%"
-            className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1.5 text-xs text-zinc-200 transition hover:bg-zinc-700"
+            aria-label="Scroll down"
+            className="inline-flex items-center justify-center rounded border border-[#2a2d38] bg-[#171920] px-2 py-1 text-zinc-300 transition hover:border-zinc-500 hover:text-white"
           >
             <ArrowDown className="h-3.5 w-3.5" />
-            Down
           </button>
         </div>
       </div>

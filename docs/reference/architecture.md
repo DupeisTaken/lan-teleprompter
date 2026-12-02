@@ -7,20 +7,20 @@ local network.
 
 ## Repository map
 
-| Path                     | Responsibility                                                                                 |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| `src/shared/protocol.ts` | Zod schemas and TypeScript types for drafts, display settings, playback state, WS/REST I/O     |
-| `src/shared/playback.ts` | Deterministic progress interpolation, anchor rebasing, play/pause/manual/seek transitions      |
-| `src/shared/pace.ts`     | Latin + CJK tokenization (`countWords`), duration estimation, Read Testing WPM & excerpts      |
-| `src/shared/defaults.ts` | Default display settings, default playback state, calibration passages, starter drafts         |
-| `src/server/index.ts`    | Process entrypoint (`PORT`, `HOST`, `DATA_FILE`), startup banner, `SIGINT`/`SIGTERM` cleanup   |
-| `src/server/app.ts`      | Express app, REST endpoints (`/api/*`), static SPA serving (`dist/client`), WS upgrade hook    |
-| `src/server/ws.ts`       | `TeleprompterHub`: client registry, validated message dispatch, snapshot broadcasting          |
-| `src/server/store.ts`    | `TeleprompterStore`: serialized atomic JSON persistence (`studio-state.json`)                  |
-| `src/server/network.ts`  | Non-internal IPv4 LAN interface discovery (private RFC 1918 ranges sorted first)               |
-| `src/client/`            | React 19 + Tailwind CSS v4 Studio (`/`) and Fullscreen Display (`/display`) UI and hooks       |
-| `tests/`                 | Vitest unit (`shared/`), store & HTTP+WS integration (`server/`), and RTL UI (`client/`) tests |
-| `scripts/`               | Zero-dependency CI helpers (`check-docs.mjs`, `smoke-server.mjs`)                              |
+| Path                     | Responsibility                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `src/shared/protocol.ts` | Zod schemas and TypeScript types for drafts, display settings, playback state, WS/REST I/O                   |
+| `src/shared/playback.ts` | Deterministic progress interpolation, anchor rebasing, play/pause/manual/seek transitions                    |
+| `src/shared/pace.ts`     | Word-length, syllable, script (Latin/CJK/RTL/Indic), number, and pause-aware pace analysis (`analyzeSpeech`) |
+| `src/shared/defaults.ts` | Default display settings, default playback state, calibration passages, starter drafts                       |
+| `src/server/index.ts`    | Process entrypoint (`PORT`, `HOST`, `DATA_FILE`), startup banner, `SIGINT`/`SIGTERM` cleanup                 |
+| `src/server/app.ts`      | Express app, REST endpoints (`/api/*`), static SPA serving (`dist/client`), WS upgrade hook                  |
+| `src/server/ws.ts`       | `TeleprompterHub`: client registry, validated message dispatch, snapshot broadcasting                        |
+| `src/server/store.ts`    | `TeleprompterStore`: serialized atomic JSON persistence (`studio-state.json`)                                |
+| `src/server/network.ts`  | Non-internal IPv4 LAN interface discovery (private RFC 1918 ranges sorted first)                             |
+| `src/client/`            | React 19 + Tailwind CSS v4 Studio (`/`) and Fullscreen Display (`/display`) UI and hooks                     |
+| `tests/`                 | Vitest unit (`shared/`), store & HTTP+WS integration (`server/`), and RTL UI (`client/`) tests               |
+| `scripts/`               | Zero-dependency CI helpers (`check-docs.mjs`, `smoke-server.mjs`)                                            |
 
 ## Deterministic playback and LAN sync
 
@@ -31,7 +31,7 @@ seek, nudge, draft change, display change, or client connect/disconnect):
 
 ```text
 progress(t) = clamp(anchorProgress + max(0, (t - anchorServerTimeMs) / 1000) * rate, 0, 1)
-where rate  = clampWpm(wordsPerMinute) / 60 / max(20, wordCount)
+where rate  = clampWpm(wordsPerMinute) / 60 / max(18, analyzeSpeech(liveContent).weightedWords)
 ```
 
 Key invariants implemented in `src/shared/playback.ts` and `src/server/ws.ts`:
@@ -114,24 +114,59 @@ In production (when `dist/client/index.html` exists), Express serves static
 assets from `dist/client/` and falls back non-`/api/*`, non-`/ws` `GET` routes
 (including `/` and `/display`) to `dist/client/index.html`.
 
-## Pace calculation and CJK tokenization
+## Pace calculation and word-length modeling
 
 Implemented in `src/shared/pace.ts`:
 
 - **Tokenization**: `WORD_OR_CJK_REGEX` counts each individual CJK character
   (Hiragana/Katakana, CJK Unified Ideographs, Hangul) as one token alongside
   Latin/Unicode word tokens (preserving contractions and hyphenated words).
-- **Short-script floor**: `effectiveWordCount(wordCount)` uses `Math.max(20, wordCount)`
-  so very short test scripts do not scroll instantaneously.
+- **Weighted spoken units (`analyzeSpeech`)**: Rather than treating every raw
+  word as identical duration, `estimateTokenWeight()` normalizes each token
+  against a standard broadcast word baseline (~1.5 spoken syllables / ~5 Latin
+  characters):
+  - Latin words blend vowel-group syllable estimation
+    (`estimateLatinSyllables`) with character length so short function words
+    weigh `< 1.0` and long technical/compound words weigh `> 1.5–3.0+`.
+  - CJK/Kana/Hangul characters weigh `1 / 1.5` (`~0.67` standard words per
+    syllable); Arabic/Hebrew abjads and Indic/Thai scripts apply script-specific
+    character-length weights.
+  - Multi-digit numeric tokens scale with digit count (up to `4.5×`), and clause
+    punctuation (`, ; : —`), sentence endings (`. ! ?`), and paragraph breaks
+    add subtle pause weights.
+- **Short-script floor**: `effectiveSpokenUnits(weightedWords)` uses
+  `Math.max(18, weightedWords)` so very short test scripts do not scroll
+  instantaneously.
 - **WPM clamping**: All playback and Read Testing recommendations clamp to
   `40–320` WPM (fallback `135` WPM for non-finite values).
-- **Read Testing metrics**: Enforces a minimum elapsed time of `0.5 s` and
-  classifies raw WPM into five pace labels:
+- **Read Testing metrics**: Evaluates the exact spoken prefix (`spokenTextRead`,
+  sliced cleanly when clicking an early cutoff word) with a minimum elapsed time
+  of `0.5 s`, reporting raw WPM, length-adjusted standardized WPM, characters
+  per second, sample vs. active-script complexity multipliers, and five pace
+  labels:
   - `< 105`: `Deliberate`
   - `105–127`: `Measured`
   - `128–154`: `Conversational`
   - `155–184`: `Brisk`
   - `>= 185`: `Rapid`
+
+## Offline multilanguage typography and display settings
+
+`DisplaySettingsSchema` (`src/shared/protocol.ts`) persists and synchronizes
+display typography across LAN peers:
+
+- **`fontFamily`**: `"system-sans"` (`IBM Plex Sans`), `"hyperlegible"`
+  (`Atkinson Hyperlegible Next Variable`), `"cjk-sans"` (native CJK optical
+  stack with `line-break: strict`), `"editorial-serif"` (`Source Serif 4
+Variable`), or `"mono-cue"` (`IBM Plex Mono`). Webfont WOFF2 subsets are
+  bundled via `@fontsource` into `dist/client/assets/` for offline LAN use,
+  while `Inter Variable` and `IBM Plex Mono` style the Studio chrome.
+- **`textDirection`**: `"auto"`, `"ltr"`, or `"rtl"` applied per paragraph on
+  the teleprompter canvas, script editor, and Read Testing modal.
+- **Side anchors & edge fade**: `TeleprompterCanvas` renders minimal left/right
+  side anchor markers aligned to the target line midpoint without shading over
+  the text, paired with adjustable top and bottom edge fade (`fadeDepthPct`,
+  `0–42%`).
 
 ## Persistence and atomic JSON store
 

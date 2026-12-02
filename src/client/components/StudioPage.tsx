@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { countWords } from "../../shared/pace.js";
+import { analyzeSpeech } from "../../shared/pace.js";
 import { useRafProgress } from "../hooks/useRafProgress.js";
 import {
   useTeleprompterClient,
@@ -22,10 +22,12 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
   const [swapLayout, setSwapLayout] = useState(false);
   const [lastTestedWpm, setLastTestedWpm] = useState<number | null>(null);
 
-  const wordCount = snapshot ? countWords(snapshot.liveContent) : 0;
+  const weightedWords = snapshot
+    ? analyzeSpeech(snapshot.liveContent).weightedWords
+    : 0;
   const progress = useRafProgress(
     snapshot?.playback ?? null,
-    wordCount,
+    weightedWords,
     clockOffsetMs,
   );
 
@@ -49,15 +51,15 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
 
   if (!snapshot) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-zinc-950 text-zinc-300">
-        <div className="h-7 w-7 animate-spin rounded-full border-2 border-zinc-700 border-t-sky-400" />
-        <p className="text-sm">Connecting to LAN Teleprompter Studio...</p>
+      <div className="flex h-full flex-col items-center justify-center gap-2 bg-[#0c0d10] text-zinc-400">
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-zinc-700 border-t-zinc-200" />
+        <p className="font-mono text-xs">Connecting...</p>
       </div>
     );
   }
 
   return (
-    <div className="flex h-full min-h-screen flex-col bg-zinc-950 text-zinc-100">
+    <div className="flex h-full min-h-screen flex-col bg-[#0c0d10] text-zinc-100">
       <TopBar
         status={status}
         latencyMs={latencyMs}
@@ -68,14 +70,14 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
       />
 
       {errorMessage && (
-        <div className="border-b border-red-500/30 bg-red-950/40 px-4 py-2 text-xs text-red-200">
+        <div className="border-b border-red-900/60 bg-red-950/40 px-4 py-1.5 text-xs text-red-200">
           {errorMessage}
         </div>
       )}
 
-      {/* Two-section Studio Layout: Control Panel (left) + Live Teleprompter Preview (right) */}
+      {/* Architectural two-section split: Control Panel (left) + Live Teleprompter Preview (right) */}
       <main
-        className={`flex min-h-0 flex-1 flex-col gap-4 p-4 lg:overflow-hidden ${
+        className={`flex min-h-0 flex-1 flex-col lg:overflow-hidden ${
           swapLayout ? "lg:flex-row-reverse" : "lg:flex-row"
         }`}
       >
@@ -112,6 +114,8 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
         open={readTestOpen}
         activeScriptContent={snapshot.liveContent}
         currentWpm={snapshot.playback.wordsPerMinute}
+        fontFamily={snapshot.display.fontFamily}
+        textDirection={snapshot.display.textDirection}
         onApplyWpm={(wpm) => {
           setLastTestedWpm(wpm);
           client.setPlayback({ wordsPerMinute: wpm });

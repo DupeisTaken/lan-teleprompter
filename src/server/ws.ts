@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { WebSocket, type WebSocketServer } from "ws";
 import { createDefaultPlaybackState } from "../shared/defaults.js";
-import { countWords } from "../shared/pace.js";
+import { analyzeSpeech } from "../shared/pace.js";
 import {
   applyPlaybackSeek,
   applyPlaybackUpdate,
@@ -66,10 +66,10 @@ export class TeleprompterHub {
   }
 
   getSnapshot(nowMs = Date.now()): TeleprompterSnapshot {
-    const wordCount = countWords(this.liveContent);
+    const weightedWords = analyzeSpeech(this.liveContent).weightedWords;
     const currentProgress = computeCurrentProgress(
       this.playback,
-      wordCount,
+      weightedWords,
       nowMs,
     );
 
@@ -153,7 +153,7 @@ export class TeleprompterHub {
     message: ClientMessage,
   ): Promise<void> {
     const nowMs = Date.now();
-    const wordCount = countWords(this.liveContent);
+    const weightedWords = analyzeSpeech(this.liveContent).weightedWords;
 
     switch (message.type) {
       case "hello": {
@@ -182,7 +182,7 @@ export class TeleprompterHub {
       case "playback:set": {
         this.playback = applyPlaybackUpdate(
           this.playback,
-          wordCount,
+          weightedWords,
           nowMs,
           message,
         );
@@ -205,7 +205,11 @@ export class TeleprompterHub {
       }
 
       case "playback:nudge": {
-        const rebased = rebasePlaybackAnchor(this.playback, wordCount, nowMs);
+        const rebased = rebasePlaybackAnchor(
+          this.playback,
+          weightedWords,
+          nowMs,
+        );
         this.playback = applyPlaybackSeek(
           rebased,
           nowMs,
@@ -230,8 +234,12 @@ export class TeleprompterHub {
 
       case "script:live-update": {
         if (message.draftId === this.store.getActiveDraftId()) {
-          // Rebase anchor before word count changes so reading position stays stable
-          this.playback = rebasePlaybackAnchor(this.playback, wordCount, nowMs);
+          // Rebase anchor before spoken weight changes so reading position stays stable
+          this.playback = rebasePlaybackAnchor(
+            this.playback,
+            weightedWords,
+            nowMs,
+          );
           this.liveTitle = message.title;
           this.liveContent = message.content;
           this.broadcastSnapshot();

@@ -4,12 +4,13 @@ Real-time LAN-controlled teleprompter studio built as a single-package TypeScrip
 
 ## Highlights
 
-- **Two-section Studio workspace (`/`)** — Left control panel (playback speed, manual scrolling, speaker pace Read Testing, speech draft editor, display/mirror controls) paired side-by-side with a live teleprompter preview featuring top and bottom edge fade.
+- **Two-section Studio workspace (`/`)** — Architectural split-pane with a left control rail (pinned playback speed, manual scrolling, Pace Test trigger, and segmented **Script & Drafts** / **Display & Fonts** tabs) paired with a live teleprompter preview featuring unshaded side anchors and top/bottom row edge fade.
 - **Dedicated fullscreen display (`/display`)** — Distraction-free presenter view with an auto-hiding HUD, Screen Wake Lock support, drag/wheel scrubbing, and keyboard or presenter-clicker shortcuts.
+- **Offline multilanguage typography** — Self-hosted `@fontsource` WOFF2 bundles (`Inter Variable`, `IBM Plex Sans`, `IBM Plex Mono`, `Atkinson Hyperlegible Next`, `Source Serif 4`) with OS-native CJK, Arabic/Hebrew, Cyrillic, Greek, Devanagari, and Thai fallbacks plus `Auto` / `LTR` / `RTL` direction control.
 - **Smooth LAN synchronization** — Broadcasts lightweight playback timing anchors over WebSocket (`/ws`) and interpolates locally at 60 fps (`requestAnimationFrame`) with continuous RTT-based clock-offset smoothing.
-- **Speech drafts with Save Copy** — Live-sync edits to all screens as you type (or switch to **Edit Offline** + **Push Live**), save named copies without overwriting originals, and import/export `.txt` or `.md` scripts. Persisted atomically to `data/studio-state.json`.
-- **Speaker Pace Read Testing** — Time an aloud excerpt (from the active draft, built-in calibration passages, or custom text), optionally click the exact word where you stopped, average across multiple runs, and apply the calibrated WPM across all connected screens. Supports both Latin and CJK word/character tokenization.
-- **Instant LAN Connect** — Discovers local IPv4 interfaces automatically and renders scannable QR codes for both Remote Controller (`/`) and Fullscreen Display (`/display`) URLs.
+- **Speech drafts with Save Copy** — Live-sync edits to all screens as you type (or uncheck **Live sync** + click **Push**), save named copies without overwriting originals, and import/export `.txt` or `.md` scripts. Persisted atomically to `data/studio-state.json`.
+- **Word-length-calibrated Read Testing** — Time an aloud excerpt (from the active draft, built-in calibration passages, or custom text), optionally click the exact word where you stopped, average across multiple runs, and apply length-, syllable-, number-, and pause-adjusted standardized WPM across all connected screens.
+- **Instant LAN Connect** — Discovers local IPv4 interfaces automatically and renders scannable QR codes for both Controller (`/`) and Display (`/display`) URLs.
 
 ## Quick start
 
@@ -58,5 +59,5 @@ Start with the **[documentation hub](docs/README.md)** to find the guide for you
 
 - **Shared**: TypeScript, Zod schemas (`src/shared/`)
 - **Server**: Node.js 22, Express 5, `ws`, atomic JSON file store (`src/server/`)
-- **Client**: React 19, Vite 6, Tailwind CSS v4, `lucide-react`, `qrcode` (`src/client/`)
+- **Client**: React 19, Vite 6, Tailwind CSS v4, `@fontsource` self-hosted fonts, `lucide-react`, `qrcode` (`src/client/`)
 - **Testing & Quality**: Vitest, React Testing Library, ESLint 9, TypeScript strict mode, Prettier
