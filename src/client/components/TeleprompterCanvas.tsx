@@ -11,6 +11,7 @@ import {
 } from "react";
 import { clampProgress } from "../../shared/playback.js";
 import type { DisplaySettings, DisplayTheme } from "../../shared/protocol.js";
+import { getFontCssFamily } from "../lib/fonts.js";
 
 const THEME_STYLES: Record<
   DisplayTheme,
@@ -18,38 +19,30 @@ const THEME_STYLES: Record<
     bg: string;
     text: string;
     muted: string;
-    guideBand: string;
-    guideLine: string;
-    chevron: string;
+    anchor: string;
     fadeColor: string;
   }
 > = {
   "studio-dark": {
-    bg: "bg-black",
-    text: "text-zinc-50",
+    bg: "bg-[#08090b]",
+    text: "text-[#f3f4f6]",
     muted: "text-zinc-500",
-    guideBand: "bg-sky-400/[0.06]",
-    guideLine: "border-sky-400/35",
-    chevron: "text-sky-400",
-    fadeColor: "0, 0, 0",
+    anchor: "text-red-500",
+    fadeColor: "8, 9, 11",
   },
   "paper-light": {
-    bg: "bg-zinc-50",
-    text: "text-zinc-950",
+    bg: "bg-[#f8f8f7]",
+    text: "text-[#111214]",
     muted: "text-zinc-400",
-    guideBand: "bg-sky-600/[0.07]",
-    guideLine: "border-sky-600/35",
-    chevron: "text-sky-600",
-    fadeColor: "250, 250, 250",
+    anchor: "text-red-600",
+    fadeColor: "248, 248, 247",
   },
   "amber-contrast": {
-    bg: "bg-black",
-    text: "text-amber-300",
+    bg: "bg-[#08090b]",
+    text: "text-[#f5c451]",
     muted: "text-amber-900",
-    guideBand: "bg-amber-400/[0.08]",
-    guideLine: "border-amber-400/40",
-    chevron: "text-amber-400",
-    fadeColor: "0, 0, 0",
+    anchor: "text-[#f5c451]",
+    fadeColor: "8, 9, 11",
   },
 };
 
@@ -113,6 +106,7 @@ export function TeleprompterCanvas({
     display.fontSizePx,
     display.lineHeight,
     display.horizontalPaddingPct,
+    display.fontFamily,
     previewScale,
   ]);
 
@@ -140,12 +134,22 @@ export function TeleprompterCanvas({
     18,
     Math.round(display.fontSizePx * previewScale),
   );
+  const lineHeightPx = effectiveFontSize * display.lineHeight;
 
-  // Scroll span moves the text from first line on the reading guide to last line on the reading guide
-  const maxScrollPx = Math.max(120, metrics.textHeight - effectiveFontSize);
+  // Align the vertical midpoint of line 1 directly with the side anchors at progress = 0,
+  // and the vertical midpoint of the final line directly with the side anchors at progress = 1.
+  const anchorY =
+    (metrics.viewportHeight * display.readingGuideOffsetPct) / 100;
+  const topSpacerPx = Math.max(0, Math.round(anchorY - lineHeightPx / 2));
+  const bottomSpacerPx = Math.max(
+    0,
+    Math.round(metrics.viewportHeight - anchorY - lineHeightPx / 2),
+  );
+  const maxScrollPx = Math.max(120, metrics.textHeight - lineHeightPx);
   const translateY = -(effectiveProgress * maxScrollPx);
 
   const theme = THEME_STYLES[display.theme];
+  const fontCss = getFontCssFamily(display.fontFamily);
 
   const fadeMaskStyle = useMemo<CSSProperties>(() => {
     const fade = Math.min(42, Math.max(0, display.fadeDepthPct));
@@ -216,7 +220,6 @@ export function TeleprompterCanvas({
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       if (!onManualSeek) return;
-      // Ignore secondary mouse buttons
       if (event.pointerType === "mouse" && event.button !== 0) return;
 
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -279,6 +282,12 @@ export function TeleprompterCanvas({
       ref={viewportRef}
       data-testid="teleprompter-canvas"
       data-fade-depth={display.fadeDepthPct}
+      data-font-family={display.fontFamily}
+      onScroll={(e) => {
+        if (e.currentTarget.scrollTop !== 0) {
+          e.currentTarget.scrollTop = 0;
+        }
+      }}
       onWheel={handleWheel}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -289,31 +298,41 @@ export function TeleprompterCanvas({
       } ${className}`}
       aria-label="Teleprompter live text display"
     >
-      {/* Reading focus guide */}
+      {/* Side reading anchors only — no background shade over text */}
       {display.showReadingGuide && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 z-20 flex items-center"
-          style={{ top: `${display.readingGuideOffsetPct}%` }}
+          data-testid="teleprompter-side-anchors"
+          className="pointer-events-none absolute inset-x-0 z-20 flex items-center justify-between px-2.5"
+          style={{
+            top: `${display.readingGuideOffsetPct}%`,
+            transform: "translateY(-50%)",
+          }}
         >
-          <div
-            className={`relative flex w-full items-center border-y ${theme.guideBand} ${theme.guideLine}`}
-            style={{
-              height: `${Math.round(effectiveFontSize * display.lineHeight * 1.15)}px`,
-              transform: "translateY(-15%)",
-            }}
-          >
-            <span
-              className={`ml-2 text-lg leading-none font-bold opacity-85 ${theme.chevron}`}
+          <div className={`flex items-center gap-1 ${theme.anchor}`}>
+            <svg
+              width="10"
+              height="12"
+              viewBox="0 0 10 12"
+              fill="currentColor"
+              aria-hidden="true"
             >
-              ▸
-            </span>
-            <div className="flex-1" />
-            <span
-              className={`mr-2 text-lg leading-none font-bold opacity-85 ${theme.chevron}`}
+              <path d="M0 1L10 6L0 11V1Z" />
+            </svg>
+            <span className="h-[1.5px] w-2.5 bg-current opacity-55" />
+          </div>
+
+          <div className={`flex items-center gap-1 ${theme.anchor}`}>
+            <span className="h-[1.5px] w-2.5 bg-current opacity-55" />
+            <svg
+              width="10"
+              height="12"
+              viewBox="0 0 10 12"
+              fill="currentColor"
+              aria-hidden="true"
             >
-              ◂
-            </span>
+              <path d="M10 1L0 6L10 11V1Z" />
+            </svg>
           </div>
         </div>
       )}
@@ -332,28 +351,36 @@ export function TeleprompterCanvas({
             transform: `translate3d(0, ${translateY.toFixed(2)}px, 0)`,
             willChange:
               isPlaying || dragProgress !== null ? "transform" : "auto",
-            paddingTop: `${Math.round((metrics.viewportHeight * display.readingGuideOffsetPct) / 100)}px`,
-            paddingBottom: `${Math.round((metrics.viewportHeight * (100 - display.readingGuideOffsetPct)) / 100)}px`,
+            paddingTop: `${topSpacerPx}px`,
+            paddingBottom: `${bottomSpacerPx}px`,
             paddingLeft: `${display.horizontalPaddingPct}%`,
             paddingRight: `${display.horizontalPaddingPct}%`,
           }}
         >
           <div
             ref={textRef}
+            dir={display.textDirection}
             style={{
+              fontFamily: fontCss,
               fontSize: `${effectiveFontSize}px`,
               lineHeight: display.lineHeight,
+              lineBreak: display.fontFamily === "cjk-sans" ? "strict" : "auto",
+              letterSpacing:
+                display.fontFamily === "cjk-sans" ? "0.015em" : "-0.01em",
             }}
-            className={`mx-auto max-w-5xl font-medium tracking-tight break-words whitespace-pre-wrap ${theme.text}`}
+            className={`mx-auto max-w-5xl font-medium break-words whitespace-pre-wrap ${theme.text}`}
           >
             {paragraphs.length === 0 ? (
               <p className={`italic ${theme.muted}`}>
-                Your speech script is empty. Start typing in the Draft Editor to
-                preview it live here.
+                Empty draft. Type in the Script tab to preview it live.
               </p>
             ) : (
               paragraphs.map((paragraph, idx) => (
-                <p key={idx} className="mb-[0.85em] last:mb-0">
+                <p
+                  key={idx}
+                  dir={display.textDirection}
+                  className="mb-[0.85em] last:mb-0"
+                >
                   {paragraph}
                 </p>
               ))
@@ -370,7 +397,7 @@ export function TeleprompterCanvas({
             className="pointer-events-none absolute inset-x-0 top-0 z-10"
             style={{
               height: `${Math.min(40, Math.round(display.fadeDepthPct * 0.95))}%`,
-              background: `linear-gradient(to bottom, rgba(${theme.fadeColor}, 0.88) 0%, rgba(${theme.fadeColor}, 0.35) 55%, rgba(${theme.fadeColor}, 0) 100%)`,
+              background: `linear-gradient(to bottom, rgba(${theme.fadeColor}, 0.9) 0%, rgba(${theme.fadeColor}, 0.35) 55%, rgba(${theme.fadeColor}, 0) 100%)`,
             }}
           />
           <div
@@ -378,16 +405,15 @@ export function TeleprompterCanvas({
             className="pointer-events-none absolute inset-x-0 bottom-0 z-10"
             style={{
               height: `${Math.min(40, Math.round(display.fadeDepthPct * 0.95))}%`,
-              background: `linear-gradient(to top, rgba(${theme.fadeColor}, 0.88) 0%, rgba(${theme.fadeColor}, 0.35) 55%, rgba(${theme.fadeColor}, 0) 100%)`,
+              background: `linear-gradient(to top, rgba(${theme.fadeColor}, 0.9) 0%, rgba(${theme.fadeColor}, 0.35) 55%, rgba(${theme.fadeColor}, 0) 100%)`,
             }}
           />
         </>
       )}
 
-      {/* Subtle hint badge in manual scroll mode */}
       {manualMode && (
-        <div className="pointer-events-none absolute right-3 bottom-3 z-20 rounded-full border border-amber-400/40 bg-zinc-950/80 px-2.5 py-1 text-[11px] font-medium text-amber-300 backdrop-blur-sm">
-          Manual Scroll — Drag or Wheel
+        <div className="pointer-events-none absolute right-3 bottom-3 z-20 rounded border border-zinc-700 bg-[#121318]/90 px-2 py-0.5 font-mono text-[10px] tracking-wider text-zinc-300 uppercase">
+          Manual
         </div>
       )}
     </div>

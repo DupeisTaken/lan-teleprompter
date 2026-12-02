@@ -1,4 +1,4 @@
-import { Check, Copy, Monitor, Smartphone, Wifi, X } from "lucide-react";
+import { Check, Copy, Monitor, Smartphone, X } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import type {
@@ -51,10 +51,10 @@ export function LanConnectModal({
     void QRCode.toString(targetUrl, {
       type: "svg",
       margin: 1,
-      width: 196,
+      width: 192,
       color: {
-        dark: "#f4f4f5",
-        light: "#09090b",
+        dark: "#f4f4f6",
+        light: "#0c0d10",
       },
     })
       .then((svg) => {
@@ -75,7 +75,7 @@ export function LanConnectModal({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      // clipboard API may be unavailable over non-HTTPS origins
+      // clipboard API may be unavailable on plain HTTP LAN origins
     }
   };
 
@@ -84,77 +84,72 @@ export function LanConnectModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="lan-connect-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-zinc-700/80 bg-zinc-950 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300 ring-1 ring-sky-500/35">
-              <Wifi className="h-5 w-5" />
-            </div>
-            <div>
-              <h2
-                id="lan-connect-title"
-                className="text-base font-semibold text-zinc-100"
-              >
-                Connect LAN Devices
-              </h2>
-              <p className="text-xs text-zinc-400">
-                Scan or open on any phone, tablet, or screen on the same Wi-Fi.
-              </p>
-            </div>
+      <div className="w-full max-w-md overflow-hidden rounded-lg border border-[#2c303b] bg-[#111318] shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[#22252e] px-5 py-3.5">
+          <div>
+            <h2
+              id="lan-connect-title"
+              className="text-sm font-semibold text-zinc-100"
+            >
+              Connect LAN Devices
+            </h2>
+            <p className="mt-0.5 text-xs text-zinc-400">
+              Open on another device connected to the same local network.
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close LAN connection panel"
-            className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+            className="rounded p-1.5 text-zinc-400 transition hover:bg-[#1a1d26] hover:text-zinc-100"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="space-y-4 p-5">
           {/* Role Target Switcher */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
               onClick={() => setTargetView("studio")}
-              className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+              className={`flex items-center justify-center gap-1.5 rounded border px-3 py-2 text-xs font-semibold transition ${
                 targetView === "studio"
-                  ? "border-sky-400/60 bg-sky-500/15 text-sky-200"
-                  : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+                  ? "border-zinc-200 bg-zinc-100 text-zinc-950"
+                  : "border-[#262934] bg-[#15171d] text-zinc-300 hover:border-zinc-500"
               }`}
             >
-              <Smartphone className="h-4 w-4" />
-              Remote Controller
+              <Smartphone className="h-3.5 w-3.5" />
+              Controller
             </button>
             <button
               type="button"
               onClick={() => setTargetView("display")}
-              className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+              className={`flex items-center justify-center gap-1.5 rounded border px-3 py-2 text-xs font-semibold transition ${
                 targetView === "display"
-                  ? "border-sky-400/60 bg-sky-500/15 text-sky-200"
-                  : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+                  ? "border-zinc-200 bg-zinc-100 text-zinc-950"
+                  : "border-[#262934] bg-[#15171d] text-zinc-300 hover:border-zinc-500"
               }`}
             >
-              <Monitor className="h-4 w-4" />
-              Fullscreen Display
+              <Monitor className="h-3.5 w-3.5" />
+              Display
             </button>
           </div>
 
-          {/* Network Interface Picker */}
+          {/* Interface Picker */}
           {network && network.addresses.length > 1 && (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1">
               {network.addresses.map((addr, idx) => (
                 <button
                   key={`${addr.interfaceName}-${addr.address}`}
                   type="button"
                   onClick={() => setSelectedIndex(idx)}
-                  className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
+                  className={`rounded border px-2 py-1 font-mono text-[11px] transition ${
                     selectedIndex === idx
-                      ? "border-sky-400/60 bg-sky-500/15 text-sky-200"
-                      : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+                      ? "border-zinc-200 bg-zinc-100 font-semibold text-zinc-950"
+                      : "border-[#262934] bg-[#15171d] text-zinc-400 hover:border-zinc-500 hover:text-zinc-100"
                   }`}
                 >
                   {addr.interfaceName}: {addr.address}
@@ -164,26 +159,26 @@ export function LanConnectModal({
           )}
 
           {/* QR Code & URL */}
-          <div className="flex flex-col items-center rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+          <div className="flex flex-col items-center rounded border border-[#22252e] bg-[#0c0d10] p-4">
             {qrSvg ? (
               <div
-                className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 p-2"
+                className="overflow-hidden rounded border border-[#22252e] bg-[#0c0d10] p-2"
                 dangerouslySetInnerHTML={{ __html: qrSvg }}
               />
             ) : (
-              <div className="flex h-[212px] w-[212px] items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-500">
+              <div className="flex h-[208px] w-[208px] items-center justify-center rounded border border-[#22252e] text-xs text-zinc-500">
                 Generating QR...
               </div>
             )}
 
-            <div className="mt-3 flex w-full items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-sky-300">
+            <div className="mt-3 flex w-full items-center gap-1.5">
+              <code className="min-w-0 flex-1 truncate rounded border border-[#262934] bg-[#111318] px-2.5 py-1.5 font-mono text-xs text-zinc-200">
                 {targetUrl}
               </code>
               <button
                 type="button"
                 onClick={() => void handleCopy()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-700"
+                className="inline-flex items-center gap-1 rounded border border-[#2a2d38] bg-[#171920] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-500 hover:text-white"
               >
                 {copied ? (
                   <>
@@ -201,26 +196,20 @@ export function LanConnectModal({
           </div>
 
           {/* Connected Devices */}
-          <div className="space-y-2">
-            <div className="text-xs font-medium text-zinc-400">
-              Connected Devices ({clients.length})
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+              Connected ({clients.length})
             </div>
-            <div className="max-h-32 space-y-1.5 overflow-y-auto">
+            <div className="max-h-28 space-y-1 overflow-y-auto">
               {clients.map((client) => (
                 <div
                   key={client.id}
-                  className="flex items-center justify-between rounded-lg border border-zinc-800/80 bg-zinc-900/60 px-3 py-1.5 text-xs"
+                  className="flex items-center justify-between rounded border border-[#20232c] bg-[#0e1014] px-3 py-1.5 text-xs"
                 >
                   <span className="font-medium text-zinc-200">
                     {client.name}
                   </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                      client.role === "display"
-                        ? "bg-emerald-500/15 text-emerald-300"
-                        : "bg-sky-500/15 text-sky-300"
-                    }`}
-                  >
+                  <span className="font-mono text-[10px] tracking-wider text-zinc-400 uppercase">
                     {client.role}
                   </span>
                 </div>

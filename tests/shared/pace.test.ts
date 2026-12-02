@@ -1,20 +1,60 @@
 import { describe, expect, it } from "vitest";
 import {
+  analyzeSpeech,
   calculateProgressPerSecond,
   calculateReadTestResult,
   classifyPace,
   countWords,
   estimateDurationSeconds,
+  estimateLatinSyllables,
   extractReadTestExcerpt,
   formatDuration,
 } from "../../src/shared/pace.js";
 
-describe("pace utilities", () => {
+describe("pace utilities & word-length modeling", () => {
   it("counts Latin words, contractions, and CJK characters accurately", () => {
     expect(countWords("Hello world, don't stop moving!")).toBe(5);
     expect(countWords("大家好欢迎来到今晚的发布会")).toBe(13);
     expect(countWords("Hello 世界 2026")).toBe(4);
     expect(countWords("   ")).toBe(0);
+  });
+
+  it("estimates syllables and weights longer polysyllabic words higher than short words", () => {
+    expect(estimateLatinSyllables("cat")).toBe(1);
+    expect(estimateLatinSyllables("simple")).toBe(2);
+    expect(estimateLatinSyllables("teleprompter")).toBeGreaterThanOrEqual(4);
+
+    const shortWords = analyzeSpeech(
+      "I am so glad you can be here with us now",
+    );
+    const longWords = analyzeSpeech(
+      "Interdisciplinary telecommunication infrastructure standardization significantly revolutionized multinational collaborative organizations",
+    );
+
+    expect(shortWords.rawWords).toBe(11);
+    expect(longWords.rawWords).toBe(9);
+    // Fewer raw words, yet dramatically heavier spoken weight
+    expect(longWords.weightedWords).toBeGreaterThan(
+      shortWords.weightedWords * 2,
+    );
+    expect(shortWords.complexityFactor).toBeLessThan(0.95);
+    expect(longWords.complexityFactor).toBeGreaterThan(2.0);
+  });
+
+  it("accounts for multi-digit numbers, punctuation pauses, and CJK syllable density", () => {
+    const plain = analyzeSpeech("Welcome to the event");
+    const withNumberAndPauses = analyzeSpeech(
+      "Welcome to 2026, everyone.\n\nLet us begin!",
+    );
+    expect(withNumberAndPauses.pauseUnits).toBeGreaterThan(0);
+    expect(withNumberAndPauses.weightedWords).toBeGreaterThan(
+      plain.weightedWords,
+    );
+
+    const cjk = analyzeSpeech("大家好欢迎来到今晚的发布会");
+    expect(cjk.cjkRatio).toBe(1);
+    // 13 CJK syllables ≈ 8.67 standardized broadcast words (~0.67x per char)
+    expect(cjk.weightedWords).toBeCloseTo(13 / 1.5, 1);
   });
 
   it("estimates and formats speech duration cleanly", () => {
@@ -25,26 +65,44 @@ describe("pace utilities", () => {
     expect(formatDuration(125.4)).toBe("2:05");
   });
 
-  it("calculates progress rate per second with a minimum effective word floor", () => {
+  it("calculates progress rate per second with a minimum effective floor", () => {
     const rate = calculateProgressPerSecond(120, 120);
     expect(rate).toBeCloseTo(1 / 60, 5);
 
-    // Very short script uses effective floor of 20 words
     const shortRate = calculateProgressPerSecond(5, 120);
-    expect(shortRate).toBeCloseTo(2 / 20, 5);
+    expect(shortRate).toBeCloseTo(2 / 18, 5);
   });
 
-  it("computes read-test pace metrics and clamps extreme results", () => {
-    const result = calculateReadTestResult(80, 32_000, 300);
-    expect(result.measuredWpm).toBe(150);
-    expect(result.recommendedWpm).toBe(150);
-    expect(result.paceLabel).toBe("Conversational");
-    expect(result.estimatedScriptSeconds).toBeCloseTo(120, 2);
+  it("adjusts read-test WPM for word length so dense and simple passages calibrate consistently", () => {
+    const shortSample =
+      "We can go now and do it well if we try hard on this day";
+    const denseSample =
+      "Implementing deterministic synchronization across heterogeneous telecommunication infrastructure requires architectural standardization and multidisciplinary accountability";
 
-    const tooFast = calculateReadTestResult(200, 5_000, 200);
+    // Reading 15 short words in 6 seconds => 150 raw WPM, but length-adjusted pace is lower
+    const shortResult = calculateReadTestResult(
+      shortSample,
+      6_000,
+      shortSample,
+    );
+    expect(shortResult.rawWpm).toBe(150);
+    expect(shortResult.measuredWpm).toBeLessThan(shortResult.rawWpm);
+
+    // Reading 13 dense technical words in 8 seconds => ~98 raw WPM, adjusted UP to reflect long syllables
+    const denseResult = calculateReadTestResult(
+      denseSample,
+      8_000,
+      denseSample,
+    );
+    expect(denseResult.rawWpm).toBeLessThan(105);
+    expect(denseResult.measuredWpm).toBeGreaterThan(denseResult.rawWpm + 40);
+    expect(denseResult.charsPerSecond).toBeGreaterThan(10);
+
+    // Clamping extremes
+    const tooFast = calculateReadTestResult(denseSample, 1_000, denseSample);
     expect(tooFast.recommendedWpm).toBe(320);
 
-    const tooSlow = calculateReadTestResult(5, 30_000, 200);
+    const tooSlow = calculateReadTestResult("hi", 30_000, shortSample);
     expect(tooSlow.recommendedWpm).toBe(40);
   });
 

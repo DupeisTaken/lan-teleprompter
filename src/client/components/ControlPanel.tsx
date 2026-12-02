@@ -1,4 +1,5 @@
-import { ArrowRight, Timer } from "lucide-react";
+import { ArrowUpRight, Timer } from "lucide-react";
+import { useState } from "react";
 import type {
   DisplaySettingsPatch,
   TeleprompterSnapshot,
@@ -6,6 +7,8 @@ import type {
 import { DisplayControls } from "./DisplayControls.js";
 import { DraftsPanel } from "./DraftsPanel.js";
 import { PlaybackControls } from "./PlaybackControls.js";
+
+type PanelTab = "script" | "display";
 
 export interface ControlPanelProps {
   snapshot: TeleprompterSnapshot;
@@ -49,12 +52,14 @@ export function ControlPanel({
   onPushLiveScript,
   onOpenReadTest,
 }: ControlPanelProps) {
+  const [activeTab, setActiveTab] = useState<PanelTab>("script");
+
   return (
     <aside
       aria-label="Teleprompter Control Panel"
-      className="flex w-full shrink-0 flex-col gap-3.5 overflow-y-auto pr-0.5 lg:w-[440px] xl:w-[470px]"
+      className="flex w-full shrink-0 flex-col border-b border-[#22252e] bg-[#111318] lg:h-full lg:w-[420px] lg:border-r lg:border-b-0 xl:w-[450px]"
     >
-      {/* 1. Playback Speed & Manual Scrolling */}
+      {/* Pinned Transport & Pace Controls */}
       <PlaybackControls
         playback={snapshot.playback}
         liveContent={snapshot.liveContent}
@@ -65,24 +70,20 @@ export function ControlPanel({
         onReset={onReset}
       />
 
-      {/* 2. Dedicated Read Testing Box to Auto-Calculate Speaker Pace */}
-      <div className="rounded-xl border border-amber-500/35 bg-gradient-to-br from-amber-500/10 via-zinc-900/90 to-zinc-900/80 p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Timer className="h-4 w-4 text-amber-300" />
-              <h2 className="text-sm font-semibold text-zinc-100">
-                Read Testing — Auto-Calculate Pace
-              </h2>
-            </div>
-            <p className="text-xs leading-relaxed text-zinc-400">
-              Time a short aloud excerpt from your speech to measure your
-              natural speaking pace and set WPM automatically.
-            </p>
-            {lastTestedWpm !== null && (
-              <p className="text-[11px] font-medium text-amber-200">
-                Last calibrated pace: {lastTestedWpm} WPM
-              </p>
+      {/* Direct Read Testing Strip */}
+      <div className="flex items-center justify-between gap-3 border-b border-[#22252e] bg-[#0f1116] px-4 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <Timer className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+          <div className="truncate text-xs">
+            <span className="font-medium text-zinc-200">Pace Test</span>
+            {lastTestedWpm !== null ? (
+              <span className="ml-2 font-mono text-[11px] text-zinc-400 tabular-nums">
+                Last: {lastTestedWpm} WPM
+              </span>
+            ) : (
+              <span className="ml-2 text-[11px] text-zinc-500">
+                Word-length calibrated
+              </span>
             )}
           </div>
         </div>
@@ -90,33 +91,72 @@ export function ControlPanel({
         <button
           type="button"
           onClick={onOpenReadTest}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-amber-400/50 bg-amber-400/15 px-3.5 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-400/25"
+          className="inline-flex shrink-0 items-center gap-1 rounded border border-[#2f3340] bg-[#181b22] px-2.5 py-1 text-xs font-medium text-zinc-100 transition hover:border-zinc-400 hover:bg-[#20242e]"
         >
           Open Read Testing
-          <ArrowRight className="h-3.5 w-3.5" />
+          <ArrowUpRight className="h-3.5 w-3.5 text-zinc-400" />
         </button>
       </div>
 
-      {/* 3. Speech Drafts Editor & Copies */}
-      <DraftsPanel
-        drafts={snapshot.drafts}
-        activeDraftId={snapshot.activeDraftId}
-        liveTitle={snapshot.liveTitle}
-        liveContent={snapshot.liveContent}
-        wordsPerMinute={snapshot.playback.wordsPerMinute}
-        onSelectDraft={onSelectDraft}
-        onCreateDraft={onCreateDraft}
-        onSaveDraft={onSaveDraft}
-        onSaveCopy={onSaveCopy}
-        onDeleteDraft={onDeleteDraft}
-        onPushLiveScript={onPushLiveScript}
-      />
+      {/* Segmented Switcher: Script vs Display */}
+      <div
+        role="tablist"
+        aria-label="Control sections"
+        className="grid grid-cols-2 border-b border-[#22252e] bg-[#0e1014]"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "script"}
+          onClick={() => setActiveTab("script")}
+          className={`border-b-2 py-2.5 text-xs font-semibold tracking-wide transition ${
+            activeTab === "script"
+              ? "border-zinc-100 text-zinc-100"
+              : "border-transparent text-zinc-500 hover:text-zinc-300"
+          }`}
+        >
+          Script &amp; Drafts
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "display"}
+          onClick={() => setActiveTab("display")}
+          className={`border-b-2 py-2.5 text-xs font-semibold tracking-wide transition ${
+            activeTab === "display"
+              ? "border-zinc-100 text-zinc-100"
+              : "border-transparent text-zinc-500 hover:text-zinc-300"
+          }`}
+        >
+          Display &amp; Fonts
+        </button>
+      </div>
 
-      {/* 4. Display, Top/Bottom Fade & Mirroring */}
-      <DisplayControls
-        display={snapshot.display}
-        onUpdateDisplay={onUpdateDisplay}
-      />
+      {/* Active Tab Content */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {activeTab === "script" ? (
+          <DraftsPanel
+            drafts={snapshot.drafts}
+            activeDraftId={snapshot.activeDraftId}
+            liveTitle={snapshot.liveTitle}
+            liveContent={snapshot.liveContent}
+            wordsPerMinute={snapshot.playback.wordsPerMinute}
+            fontFamily={snapshot.display.fontFamily}
+            textDirection={snapshot.display.textDirection}
+            onSelectDraft={onSelectDraft}
+            onCreateDraft={onCreateDraft}
+            onSaveDraft={onSaveDraft}
+            onSaveCopy={onSaveCopy}
+            onDeleteDraft={onDeleteDraft}
+            onPushLiveScript={onPushLiveScript}
+          />
+        ) : (
+          <DisplayControls
+            display={snapshot.display}
+            onUpdateDisplay={onUpdateDisplay}
+          />
+        )}
+      </div>
     </aside>
   );
 }

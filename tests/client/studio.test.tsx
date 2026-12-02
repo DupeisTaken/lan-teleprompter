@@ -55,7 +55,7 @@ function createMockClient(
 }
 
 describe("StudioWorkspace UI", () => {
-  it("renders the two-section layout with top/bottom fade on the live teleprompter preview", () => {
+  it("renders the two-section layout with top/bottom fade and unshaded side anchors", () => {
     const client = createMockClient();
     render(<StudioWorkspace client={client} />);
 
@@ -70,14 +70,19 @@ describe("StudioWorkspace UI", () => {
     expect(fadeLayer.style.maskImage).toContain("linear-gradient(to bottom");
     expect(fadeLayer.style.maskImage).toContain("transparent 0%");
     expect(fadeLayer.style.maskImage).toContain("transparent 100%");
+
+    // Side anchors are present with no shaded background band
+    const anchors = screen.getByTestId("teleprompter-side-anchors");
+    expect(anchors).toBeInTheDocument();
+    expect(anchors.className).not.toContain("bg-");
   });
 
-  it("toggles scrolling speed, manual mode, and saves a named draft copy", async () => {
+  it("toggles scrolling speed, manual mode, multilanguage font family, and saves a named draft copy", async () => {
     const user = userEvent.setup();
     const client = createMockClient();
     render(<StudioWorkspace client={client} />);
 
-    await user.click(screen.getByRole("button", { name: /Brisk · 165/i }));
+    await user.click(screen.getByRole("button", { name: /^165$/i }));
     expect(client.setPlayback).toHaveBeenCalledWith({ wordsPerMinute: 165 });
 
     await user.click(screen.getByRole("button", { name: /^Manual$/i }));
@@ -87,7 +92,7 @@ describe("StudioWorkspace UI", () => {
     });
 
     await user.click(screen.getByRole("button", { name: /Save Copy/i }));
-    const copyInput = screen.getByLabelText(/Save a copy with current edits/i);
+    const copyInput = screen.getByLabelText(/Save copy name/i);
     await user.clear(copyInput);
     await user.type(copyInput, "Keynote Cut B");
     await user.click(screen.getByRole("button", { name: /Create Copy/i }));
@@ -99,9 +104,21 @@ describe("StudioWorkspace UI", () => {
         selectImmediately: true,
       }),
     );
+
+    // Switch to Display & Fonts tab and change multilanguage font preset & RTL direction
+    await user.click(screen.getByRole("tab", { name: /Display & Fonts/i }));
+    await user.click(screen.getByRole("button", { name: /CJK Optical/i }));
+    expect(client.updateDisplay).toHaveBeenCalledWith({
+      fontFamily: "cjk-sans",
+    });
+
+    await user.click(screen.getByRole("button", { name: /^RTL$/i }));
+    expect(client.updateDisplay).toHaveBeenCalledWith({
+      textDirection: "rtl",
+    });
   });
 
-  it("opens the Read Testing modal, calculates pace, and applies WPM to teleprompter", async () => {
+  it("opens the Read Testing modal, calculates length-adjusted pace, and applies WPM", async () => {
     const user = userEvent.setup();
     const client = createMockClient();
     render(<StudioWorkspace client={client} />);
@@ -120,7 +137,9 @@ describe("StudioWorkspace UI", () => {
       screen.getByRole("button", { name: /Finish Reading & Calculate Pace/i }),
     );
 
-    expect(screen.getByTestId("read-test-result")).toBeInTheDocument();
+    const resultBox = screen.getByTestId("read-test-result");
+    expect(resultBox).toBeInTheDocument();
+    expect(resultBox.textContent).toContain("Raw vs Weighted");
 
     const applyBtn = screen.getByRole("button", {
       name: /Apply \d+ WPM to Teleprompter/i,

@@ -26,6 +26,19 @@ export const DisplayThemeSchema = z.enum([
 
 export type DisplayTheme = z.infer<typeof DisplayThemeSchema>;
 
+export const FontFamilySchema = z.enum([
+  "system-sans",
+  "cjk-sans",
+  "editorial-serif",
+  "mono-cue",
+]);
+
+export type FontFamily = z.infer<typeof FontFamilySchema>;
+
+export const TextDirectionSchema = z.enum(["auto", "ltr", "rtl"]);
+
+export type TextDirection = z.infer<typeof TextDirectionSchema>;
+
 export const DisplaySettingsSchema = z.object({
   fontSizePx: z.number().min(MIN_FONT_SIZE_PX).max(MAX_FONT_SIZE_PX),
   lineHeight: z.number().min(1.15).max(2.2),
@@ -36,6 +49,8 @@ export const DisplaySettingsSchema = z.object({
   showReadingGuide: z.boolean(),
   readingGuideOffsetPct: z.number().min(20).max(55),
   theme: DisplayThemeSchema,
+  fontFamily: FontFamilySchema.default("system-sans"),
+  textDirection: TextDirectionSchema.default("auto"),
 });
 
 export type DisplaySettings = z.infer<typeof DisplaySettingsSchema>;
