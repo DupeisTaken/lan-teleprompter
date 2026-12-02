@@ -1,0 +1,42 @@
+name: Request a documentation update
+description: Report unclear, missing, or outdated setup, architecture, or contributor instructions.
+title: "[Docs]: "
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help us find the exact passage. Include a file link or heading when possible.
+  - type: input
+    id: location
+    attributes:
+      label: Document, page, or heading
+      description: Paste a documentation link or describe where guidance is missing.
+    validations:
+      required: true
+  - type: input
+    id: audience
+    attributes:
+      label: Intended audience
+      placeholder: Speaker / LAN operator, contributor, or developer
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is unclear, missing, or incorrect?
+      description: Explain the task you were trying to complete and where the instructions stopped helping.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested correction or supporting source
+      description: Optional wording, related issue, or source file reference.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before submitting
+      options:
+        - label: My report contains no confidential speech drafts or sensitive local details.
+          required: true

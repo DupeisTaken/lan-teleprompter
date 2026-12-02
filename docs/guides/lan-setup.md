@@ -1,0 +1,190 @@
+# LAN setup and usage guide
+
+This guide covers launching LAN Teleprompter Studio on a host computer,
+connecting controllers and displays on the same local network, calibrating
+speaking speed, and troubleshooting common LAN issues.
+
+## Starting the host server
+
+Install dependencies once with Node.js 22+:
+
+```bash
+npm ci
+```
+
+### Production mode (recommended for live sessions)
+
+Build and launch the single-port server:
+
+```bash
+npm run preview
+```
+
+Or build once and start whenever needed:
+
+```bash
+npm run build
+npm start
+```
+
+By default, the server binds to `0.0.0.0:3000` and serves both the Studio UI
+(`/`), the Fullscreen Display (`/display`), the REST API (`/api/*`), and the
+WebSocket hub (`/ws`) on the same port.
+
+### Development mode
+
+```bash
+npm run dev
+```
+
+Development mode starts two concurrent processes:
+
+- **Express + WebSocket server** on `http://0.0.0.0:3000` (`npm run dev:server`)
+- **Vite dev server** on `http://0.0.0.0:5173` (`npm run dev:client`), proxying
+  `/api` and `/ws` to `127.0.0.1:3000`.
+
+### Environment variables
+
+| Variable    | Default                  | Purpose                                                                           |
+| ----------- | ------------------------ | --------------------------------------------------------------------------------- |
+| `PORT`      | `3000`                   | TCP port for HTTP and WebSocket connections                                       |
+| `HOST`      | `0.0.0.0`                | Bind interface (`0.0.0.0` exposes LAN access; `127.0.0.1` restricts to localhost) |
+| `DATA_FILE` | `data/studio-state.json` | Path to the persisted speech drafts, WPM, and display state                       |
+
+On startup, the server prints both localhost URLs and every discovered non-internal
+IPv4 LAN address to the terminal.
+
+## Connecting LAN devices
+
+1. Make sure the host machine and every phone, tablet, or display computer are
+   connected to the **same local Wi-Fi or Ethernet subnet**.
+2. Open the Studio UI on the host (`http://localhost:3000/` in production or
+   `http://localhost:5173/` in dev) and click **LAN Connect** in the top bar.
+3. Choose the target device role:
+   - **Remote Controller (`/`)** — Full Studio control panel + live preview.
+   - **Fullscreen Display (`/display`)** — Clean teleprompter screen with an
+     auto-hiding HUD.
+4. If the host has multiple network adapters (for example Wi-Fi plus Ethernet or
+   a VPN adapter), select the adapter whose IPv4 address matches your studio
+   Wi-Fi network.
+5. Scan the QR code from a phone or tablet, or copy and open the URL on another
+   computer. Connected clients appear immediately under **Connected Devices**
+   with their detected device name and role (`controller` or `display`).
+
+## Studio workspace (`/`)
+
+The Studio workspace uses a two-section layout: the **Control Panel** on the
+left and the **Live Teleprompter Preview** on the right. Use the top bar layout
+toggle to swap left/right panes for left-handed or dual-monitor setups.
+
+### Playback and scrolling
+
+- **Auto-Scroll / Pause** (or `Space` when focus is outside text inputs) —
+  Starts or pauses synchronized playback across all connected screens. Starting
+  playback when already at the end (`>= 99.9%`) restarts cleanly from the top.
+- **Manual** — Pauses auto-scroll and switches into manual scroll mode. You can
+  also scrub directly at any time via the **Manual Scroll Position** slider, the
+  **Up / Down** nudge buttons (±6%), or by dragging / using the mouse wheel
+  directly over the teleprompter preview or `/display` canvas.
+- **Top** — Resets scroll progress to `0%` and pauses playback.
+- **Scrolling Speed (WPM)** — Range `40–320` WPM (default `135` WPM) with `±5`
+  stepper buttons, a continuous slider, and four presets: **Slow (100)**,
+  **Natural (135)**, **Brisk (165)**, and **Fast (200)**.
+
+### Read Testing — Auto-Calculate Pace
+
+Click **Open Read Testing** in the Control Panel to calibrate scroll speed to a
+speaker's natural reading rhythm:
+
+1. Select a passage source:
+   - **Current Draft Excerpt** (`~50w`, `~80w`, or `~120w`, preferring clean
+     sentence boundaries)
+   - **Sample Passages** (built-in Keynote Delivery, Technical Briefing, or
+     Conversational Story passages)
+   - **Custom Text** (paste any paragraph, including mixed English and CJK text)
+2. Optionally enable **3-2-1 Countdown**.
+3. Click **Start Reading Aloud**, read at a comfortable pace, and click
+   **Finish Reading & Calculate Pace** when done.
+4. If you stopped partway through the passage, click the last word you spoke
+   (either while reading to stop immediately, or on the result screen to refine
+   the cutoff word).
+5. Click **Apply \<N\> WPM to Teleprompter** to broadcast the calibrated speed
+   to every connected device, or run multiple tests (up to 5 stored in session
+   history) and click **Apply Average**.
+
+### Speech drafts and Save Copy
+
+- **Live Sync vs. Edit Offline** — When **Live Sync** is on (default), title and
+  script edits stream to all connected screens after a 120 ms debounce while
+  preserving the current reading anchor. Switch to **Edit Offline** to revise
+  privately and click **Push Live** when ready.
+- **Save Draft** — Persists changes to the active draft in `data/studio-state.json`.
+- **Save Copy** — Creates a separate named copy (defaulting to
+  `<Title> (Copy)`, incrementing to `(Copy 2)`, `(Copy 3)`, etc.) with your
+  current editor text while keeping the original draft intact.
+- **New / Import / Export / Delete** — Create a blank draft, import `.txt` or
+  `.md` files as new drafts, download the current script as `.txt`, or delete a
+  draft (deleting the final draft creates a clean `Untitled Speech` placeholder).
+
+### Display, fade, and mirror settings
+
+All display settings sync live across connected clients and persist to disk:
+
+- **Text Size**: `24–110 px` (default `48 px`)
+- **Top & Bottom Edge Fade**: `0–42%` (default `28%`) — softens lines entering
+  and leaving the reading viewport
+- **Line Spacing**: `1.15–2.20` (default `1.50`)
+- **Side Margins**: `4–28%` (default `10%`)
+- **Mirror X / Mirror Y**: Flips the script horizontally or vertically for
+  beam-splitter teleprompter glass (vertical mirror also inverts drag/wheel
+  scroll direction so gestures remain natural)
+- **Focus Guide**: Toggles the reading band and side chevrons (`▸` / `◂`)
+- **Themes**: **Studio Black** (`studio-dark`), **Paper Light** (`paper-light`),
+  and **Amber Contrast** (`amber-contrast`)
+
+## Fullscreen Display (`/display`)
+
+Open `/display` on a dedicated tablet, laptop, or teleprompter monitor.
+
+- **Auto-hiding HUD**: Moving the mouse or touching the screen reveals a compact
+  top bar (Studio back link, live WPM & RTT latency, Play/Pause, Reset,
+  Horizontal Mirror, Fullscreen toggle), which fades out after 2.6 seconds.
+- **Screen Wake Lock**: Automatically requests `navigator.wakeLock` to prevent
+  the display from sleeping while visible (subject to browser HTTPS/LAN policy).
+- **Direct touch & wheel scrub**: Drag vertically or scroll with a wheel on the
+  display canvas to adjust position in sync with all other clients.
+
+### Display keyboard and clicker shortcuts
+
+| Key          | Action                                |
+| ------------ | ------------------------------------- |
+| `Space`      | Play / Pause synchronized auto-scroll |
+| `ArrowUp`    | Nudge script up (`-4%`)               |
+| `ArrowDown`  | Nudge script down (`+4%`)             |
+| `ArrowRight` | Increase scrolling speed by `+5` WPM  |
+| `ArrowLeft`  | Decrease scrolling speed by `-5` WPM  |
+| `R`          | Reset script to top (`0%`) and pause  |
+| `M`          | Toggle horizontal mirror (`Mirror X`) |
+| `F`          | Toggle browser fullscreen mode        |
+
+## Troubleshooting
+
+- **Other LAN devices cannot load the page**
+  - Confirm both devices are on the same Wi-Fi/subnet and that your Wi-Fi router
+    does not have **AP/Client Isolation** enabled (common on guest/conference
+    networks).
+  - Allow inbound TCP traffic on `PORT` (default `3000`, or `5173` in dev mode)
+    in Windows Defender Firewall or macOS Firewall.
+  - If multiple network interfaces appear in **LAN Connect**, pick the private
+    LAN IPv4 address (`192.168.x.x`, `10.x.x.x`, or `172.16–31.x.x`) rather than
+    a virtual/VPN adapter.
+- **Copy URL button or Wake Lock does not activate on a LAN phone/tablet**
+  - Browsers restrict `navigator.clipboard` and `navigator.wakeLock` on plain
+    `http://` non-localhost origins. Select and copy the URL manually from the
+    code box, or adjust the tablet's auto-lock timeout before going live.
+- **Corrupted or unwanted saved drafts**
+  - Stop the server and remove or back up `data/studio-state.json` (or the file
+    pointed to by `DATA_FILE`). On next start, the server initializes clean
+    starter drafts automatically.
+
+[User and operator guides](README.md) · [Documentation home](../README.md).

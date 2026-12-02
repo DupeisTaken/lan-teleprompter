@@ -1,0 +1,40 @@
+name: Suggest a feature
+description: Explain a speaker or operator problem and the outcome you want.
+title: "[Feature]: "
+labels: ["feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the presenter or operator need first. You do not need to design the implementation.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem should this solve?
+      description: Say who encounters it (speaker, operator, multi-screen setup) and where in their workflow.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Describe what a user should be able to do and how we could tell it works.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Current workaround or alternatives
+      description: Optional. Include simpler options and any tradeoffs.
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints or compatibility considerations
+      description: Optional. Mention LAN-only expectations, browser support, hardware clickers, or mobile usability.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before submitting
+      options:
+        - label: My examples contain no confidential speech drafts or sensitive local details.
+          required: true
