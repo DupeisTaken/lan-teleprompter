@@ -61,4 +61,11 @@ dependencies, or restoring caches). If fetching `refs/pull/<number>/head` fails,
 it falls back once to the API-reported immutable head SHA from `origin` and
 verifies exact SHA equality before writing labels.
 
+Because GitHub blocks `pull_request_target` by default on public repositories,
+`DupeisTaken/lan-teleprompter` maintains an active repository Actions policy
+(`Allow pull_request_target for PR Size`) scoped exclusively to
+`.github/workflows/pr-size.yml`. Keep that policy scoped to this workflow file
+so fork PRs remain auto-labeled without opening `pull_request_target` for other
+workflows.
+
 [Contributor guidance](README.md) · [Documentation home](../README.md).
