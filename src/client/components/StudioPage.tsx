@@ -20,7 +20,9 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
   const [readTestOpen, setReadTestOpen] = useState(false);
   const [lanModalOpen, setLanModalOpen] = useState(false);
   const [swapLayout, setSwapLayout] = useState(false);
-  const [lastTestedWpm, setLastTestedWpm] = useState<number | null>(null);
+  const [lastTestedWpmBySpeaker, setLastTestedWpmBySpeaker] = useState<
+    Record<string, number>
+  >({});
   const [configError, setConfigError] = useState<string | null>(null);
 
   const weightedWords = snapshot
@@ -62,6 +64,9 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
   const activeSpeaker =
     snapshot.speakers.find((s) => s.id === snapshot.activeSpeakerId) ??
     snapshot.speakers[0];
+  const lastTestedWpm = activeSpeaker
+    ? (lastTestedWpmBySpeaker[activeSpeaker.id] ?? null)
+    : null;
   const bannerError = configError ?? errorMessage;
 
   return (
@@ -132,7 +137,12 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
         fontFamily={snapshot.display.fontFamily}
         textDirection={snapshot.display.textDirection}
         onApplyWpm={(wpm) => {
-          setLastTestedWpm(wpm);
+          if (activeSpeaker) {
+            setLastTestedWpmBySpeaker((prev) => ({
+              ...prev,
+              [activeSpeaker.id]: wpm,
+            }));
+          }
           client.setPlayback({ wordsPerMinute: wpm });
         }}
         onClose={() => setReadTestOpen(false)}

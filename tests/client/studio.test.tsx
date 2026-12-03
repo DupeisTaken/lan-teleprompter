@@ -316,4 +316,115 @@ describe("StudioWorkspace UI", () => {
       anchorClickSpy.mockRestore();
     }
   });
+
+  it("syncs speaker selection across the top bar, right preview pane, and script editor", async () => {
+    const user = userEvent.setup();
+    const base = createMockClient();
+    const initialSnapshot = base.snapshot!;
+    const guestSpeaker = initialSnapshot.speakers[1]!;
+    const defaultSpeaker = initialSnapshot.speakers[0]!;
+    const guestDraft = {
+      ...initialSnapshot.drafts[1]!,
+      speakerId: guestSpeaker.id,
+    };
+    const defaultDraft = {
+      ...initialSnapshot.drafts[0]!,
+      speakerId: defaultSpeaker.id,
+    };
+
+    const syncedSnapshot: TeleprompterSnapshot = {
+      ...initialSnapshot,
+      activeSpeakerId: defaultSpeaker.id,
+      activeDraftId: defaultDraft.id,
+      liveTitle: defaultDraft.title,
+      liveContent: defaultDraft.content,
+      drafts: [defaultDraft, guestDraft],
+    };
+
+    const client = createMockClient({ snapshot: syncedSnapshot });
+    const { rerender } = render(<StudioWorkspace client={client} />);
+
+    expect(screen.getByTestId("preview-active-speaker")).toHaveTextContent(
+      defaultSpeaker.name,
+    );
+    expect(screen.getByTestId("preview-live-title")).toHaveTextContent(
+      defaultDraft.title,
+    );
+    expect(screen.getByLabelText("Assign speaker to draft")).toHaveValue(
+      defaultSpeaker.id,
+    );
+
+    // Selecting Guest Speaker in the top triggers selectSpeaker and updates right preview + editor on snapshot update
+    await user.selectOptions(
+      screen.getByLabelText("Select speaker"),
+      guestSpeaker.id,
+    );
+    expect(client.selectSpeaker).toHaveBeenCalledWith(guestSpeaker.id);
+
+    const afterGuestSwitch: TeleprompterSnapshot = {
+      ...syncedSnapshot,
+      activeSpeakerId: guestSpeaker.id,
+      activeDraftId: guestDraft.id,
+      liveTitle: guestDraft.title,
+      liveContent: guestDraft.content,
+      playback: {
+        ...syncedSnapshot.playback,
+        wordsPerMinute: guestSpeaker.wordsPerMinute,
+      },
+      display: guestSpeaker.display,
+    };
+    rerender(
+      <StudioWorkspace client={{ ...client, snapshot: afterGuestSwitch }} />,
+    );
+
+    expect(screen.getByTestId("preview-active-speaker")).toHaveTextContent(
+      guestSpeaker.name,
+    );
+    expect(screen.getByTestId("preview-live-title")).toHaveTextContent(
+      guestDraft.title,
+    );
+    expect(screen.getByLabelText("Select speech draft")).toHaveValue(
+      guestDraft.id,
+    );
+    expect(screen.getByLabelText("Assign speaker to draft")).toHaveValue(
+      guestSpeaker.id,
+    );
+    expect(screen.getByLabelText(/^Title/i)).toHaveValue(guestDraft.title);
+    expect(screen.getByTestId("teleprompter-canvas")).toHaveAttribute(
+      "data-font-family",
+      "cjk-sans",
+    );
+
+    // Creating a new draft automatically links it to the currently active speaker
+    await user.click(screen.getByTitle("New draft"));
+    expect(client.createDraft).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(String),
+      guestSpeaker.id,
+    );
+
+    // When active speaker has no linked drafts and current draft belongs to another speaker,
+    // an inline quick-action bar offers 1-click linking or creating a draft for the active speaker
+    const mismatchSnapshot: TeleprompterSnapshot = {
+      ...syncedSnapshot,
+      activeSpeakerId: guestSpeaker.id,
+      activeDraftId: defaultDraft.id,
+      liveTitle: defaultDraft.title,
+      liveContent: defaultDraft.content,
+      drafts: [defaultDraft],
+    };
+    rerender(
+      <StudioWorkspace client={{ ...client, snapshot: mismatchSnapshot }} />,
+    );
+
+    const mismatchBar = screen.getByTestId("draft-speaker-mismatch");
+    expect(mismatchBar).toHaveTextContent(
+      `No draft for ${guestSpeaker.name} yet`,
+    );
+    await user.click(screen.getByRole("button", { name: /Link this draft/i }));
+    expect(client.assignDraftSpeaker).toHaveBeenCalledWith(
+      defaultDraft.id,
+      guestSpeaker.id,
+    );
+  });
 });

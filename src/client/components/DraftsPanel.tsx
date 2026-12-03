@@ -26,13 +26,18 @@ export interface DraftsPanelProps {
   drafts: Draft[];
   speakers: SpeakerProfile[];
   activeDraftId: string;
+  activeSpeakerId: string;
   liveTitle: string;
   liveContent: string;
   wordsPerMinute: number;
   fontFamily: FontFamily;
   textDirection: TextDirection;
   onSelectDraft: (draftId: string) => Promise<void>;
-  onCreateDraft: (title: string, content: string) => Promise<void>;
+  onCreateDraft: (
+    title: string,
+    content: string,
+    speakerId?: string | null,
+  ) => Promise<void>;
   onSaveDraft: (id: string, title: string, content: string) => Promise<void>;
   onSaveCopy: (
     sourceId: string,
@@ -50,6 +55,7 @@ export function DraftsPanel({
   drafts,
   speakers,
   activeDraftId,
+  activeSpeakerId,
   liveTitle,
   liveContent,
   wordsPerMinute,
@@ -64,6 +70,15 @@ export function DraftsPanel({
   onPushLiveScript,
 }: DraftsPanelProps) {
   const activeDraft = drafts.find((d) => d.id === activeDraftId) ?? drafts[0];
+  const activeSpeaker =
+    speakers.find((s) => s.id === activeSpeakerId) ?? speakers[0];
+  const draftLinkedSpeaker = activeDraft?.speakerId
+    ? speakers.find((s) => s.id === activeDraft.speakerId)
+    : undefined;
+  const hasSpeakerMismatch =
+    Boolean(draftLinkedSpeaker) &&
+    Boolean(activeSpeaker) &&
+    draftLinkedSpeaker!.id !== activeSpeaker!.id;
 
   const [title, setTitle] = useState(liveTitle);
   const [content, setContent] = useState(liveContent);
@@ -75,6 +90,7 @@ export function DraftsPanel({
   const [copyTitle, setCopyTitle] = useState("");
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const copyTitleInputRef = useRef<HTMLInputElement | null>(null);
   const lastDraftIdRef = useRef<string>(activeDraftId);
   const syncTimerRef = useRef<number | null>(null);
 
@@ -82,6 +98,10 @@ export function DraftsPanel({
     const draftSwitched = lastDraftIdRef.current !== activeDraftId;
     if (draftSwitched) {
       lastDraftIdRef.current = activeDraftId;
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
       setTitle(liveTitle);
       setContent(liveContent);
       setCopyDialogOpen(false);
@@ -93,6 +113,13 @@ export function DraftsPanel({
       setContent(liveContent);
     }
   }, [activeDraftId, liveTitle, liveContent, liveSync]);
+
+  useEffect(() => {
+    if (copyDialogOpen && copyTitleInputRef.current) {
+      copyTitleInputRef.current.focus();
+      copyTitleInputRef.current.select();
+    }
+  }, [copyDialogOpen]);
 
   useEffect(() => {
     return () => {
@@ -169,12 +196,13 @@ export function DraftsPanel({
     }
   };
 
-  const handleNewDraft = async () => {
+  const handleNewDraft = async (titleOverride?: string) => {
     setBusy(true);
     try {
       await onCreateDraft(
-        `New Speech ${drafts.length + 1}`,
+        titleOverride ?? `New Speech ${drafts.length + 1}`,
         "Write or paste your speech draft here.\n\nEach paragraph updates live on the teleprompter preview.",
+        activeSpeakerId,
       );
       flash("Created");
     } finally {
@@ -200,7 +228,11 @@ export function DraftsPanel({
     const baseTitle = file.name.replace(/\.(txt|md|markdown)$/i, "").trim();
     setBusy(true);
     try {
-      await onCreateDraft(baseTitle || "Imported Speech", text);
+      await onCreateDraft(
+        baseTitle || "Imported Speech",
+        text,
+        activeSpeakerId,
+      );
       flash("Imported");
     } finally {
       setBusy(false);
@@ -238,11 +270,18 @@ export function DraftsPanel({
           onChange={(e) => void onSelectDraft(e.target.value)}
           className="min-w-0 flex-1 rounded border border-[#2a2d38] bg-[#0c0d10] px-2.5 py-1.5 text-xs font-medium text-zinc-100 focus:border-zinc-400 focus:outline-none"
         >
-          {drafts.map((draft) => (
-            <option key={draft.id} value={draft.id}>
-              {draft.title} ({countWords(draft.content)}w)
-            </option>
-          ))}
+          {drafts.map((draft) => {
+            const linkedSpeaker = draft.speakerId
+              ? speakers.find((s) => s.id === draft.speakerId)
+              : undefined;
+            return (
+              <option key={draft.id} value={draft.id}>
+                {draft.title}
+                {linkedSpeaker ? ` · ${linkedSpeaker.name}` : ""} (
+                {countWords(draft.content)}w)
+              </option>
+            );
+          })}
         </select>
 
         <button
@@ -330,34 +369,85 @@ export function DraftsPanel({
       </div>
 
       {/* Draft Speaker Assignment */}
-      <div className="flex items-center justify-between gap-2 text-[11px]">
-        <label
-          htmlFor="draft-speaker-select"
-          className="shrink-0 text-zinc-400"
-        >
-          Draft Speaker
-        </label>
-        <select
-          id="draft-speaker-select"
-          aria-label="Assign speaker to draft"
-          disabled={busy || !activeDraft}
-          value={activeDraft?.speakerId ?? ""}
-          onChange={(e) => {
-            if (!activeDraft) return;
-            const nextSpeakerId = e.target.value || null;
-            void onAssignDraftSpeaker(activeDraft.id, nextSpeakerId).then(() =>
-              flash("Speaker linked"),
-            );
-          }}
-          className="min-w-0 flex-1 rounded border border-[#2a2d38] bg-[#0c0d10] px-2 py-1 text-xs text-zinc-200 focus:border-zinc-400 focus:outline-none"
-        >
-          <option value="">Follow active speaker</option>
-          {speakers.map((speaker) => (
-            <option key={speaker.id} value={speaker.id}>
-              {speaker.name} ({speaker.wordsPerMinute} WPM)
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <label
+            htmlFor="draft-speaker-select"
+            className="shrink-0 text-zinc-400"
+          >
+            Draft Speaker
+          </label>
+          <select
+            id="draft-speaker-select"
+            aria-label="Assign speaker to draft"
+            disabled={busy || !activeDraft}
+            value={activeDraft?.speakerId ?? ""}
+            onChange={(e) => {
+              if (!activeDraft) return;
+              const nextSpeakerId = e.target.value || null;
+              setBusy(true);
+              void onAssignDraftSpeaker(activeDraft.id, nextSpeakerId)
+                .then(() =>
+                  flash(
+                    nextSpeakerId ? "Speaker linked" : "Follows active speaker",
+                  ),
+                )
+                .finally(() => setBusy(false));
+            }}
+            className="min-w-0 flex-1 rounded border border-[#2a2d38] bg-[#0c0d10] px-2 py-1 text-xs text-zinc-200 focus:border-zinc-400 focus:outline-none"
+          >
+            <option value="">
+              {activeSpeaker
+                ? `Follow active speaker (${activeSpeaker.name})`
+                : "Follow active speaker"}
             </option>
-          ))}
-        </select>
+            {speakers.map((speaker) => (
+              <option key={speaker.id} value={speaker.id}>
+                {speaker.name} ({speaker.wordsPerMinute} WPM)
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {hasSpeakerMismatch && activeDraft && activeSpeaker && (
+          <div
+            data-testid="draft-speaker-mismatch"
+            className="flex flex-wrap items-center justify-between gap-1.5 rounded border border-[#2c303b] bg-[#141720] px-2.5 py-1.5 text-[11px] text-zinc-400"
+          >
+            <span className="truncate">
+              No draft for{" "}
+              <strong className="font-medium text-zinc-200">
+                {activeSpeaker.name}
+              </strong>{" "}
+              yet
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setBusy(true);
+                  void onAssignDraftSpeaker(activeDraft.id, activeSpeaker.id)
+                    .then(() => flash("Speaker linked"))
+                    .finally(() => setBusy(false));
+                }}
+                className="rounded border border-[#323644] bg-[#1a1e29] px-2 py-0.5 text-[11px] font-medium text-zinc-200 transition hover:border-zinc-400 hover:text-white disabled:opacity-50"
+              >
+                Link this draft
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void handleNewDraft(`${activeSpeaker.name} — Speech`)
+                }
+                className="rounded bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-950 transition hover:bg-white disabled:opacity-50"
+              >
+                New draft
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Script Editor */}
@@ -393,6 +483,7 @@ export function DraftsPanel({
           </label>
           <div className="mt-1.5 flex items-center gap-1.5">
             <input
+              ref={copyTitleInputRef}
               id="copy-draft-title-input"
               type="text"
               value={copyTitle}
@@ -401,6 +492,8 @@ export function DraftsPanel({
                 if (e.key === "Enter") {
                   e.preventDefault();
                   void handleConfirmCopy();
+                } else if (e.key === "Escape") {
+                  setCopyDialogOpen(false);
                 }
               }}
               placeholder="Copy name"

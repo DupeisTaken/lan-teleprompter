@@ -21,12 +21,14 @@ import type { TeleprompterStore } from "./store.js";
 
 export class TeleprompterHub {
   private playback: PlaybackState;
+  private liveDraftId: string;
   private liveTitle: string;
   private liveContent: string;
   private readonly clients = new Map<WebSocket, ConnectedClient>();
 
   constructor(private readonly store: TeleprompterStore) {
     const active = store.getActiveDraft();
+    this.liveDraftId = active.id;
     this.liveTitle = active.title;
     this.liveContent = active.content;
     this.playback = {
@@ -101,6 +103,7 @@ export class TeleprompterHub {
     const nowMs = Date.now();
     const active = this.store.getActiveDraft();
     const nextWpm = this.store.getWordsPerMinute();
+    this.liveDraftId = active.id;
     if (options?.resetScroll) {
       this.liveTitle = active.title;
       this.liveContent = active.content;
@@ -123,6 +126,11 @@ export class TeleprompterHub {
   }
 
   syncActiveSpeakerFromStore(): void {
+    const activeDraftId = this.store.getActiveDraftId();
+    if (this.liveDraftId !== activeDraftId) {
+      this.syncActiveDraftFromStore({ resetScroll: true });
+      return;
+    }
     const nextWpm = this.store.getWordsPerMinute();
     if (this.playback.wordsPerMinute !== nextWpm) {
       const weightedWords = analyzeSpeech(this.liveContent).weightedWords;

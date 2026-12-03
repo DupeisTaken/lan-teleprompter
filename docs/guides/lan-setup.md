@@ -114,8 +114,13 @@ Every speaker can keep their own saved pace, font, and formatting settings:
   and syncs across all LAN displays.
 - **Draft Speaker linking** — In **Script & Drafts**, set **Draft Speaker** to
   link a script to a specific speaker (or leave it on **Follow active speaker**).
-  Selecting a linked draft automatically switches to that speaker's saved pace,
-  fonts, and formatting.
+  New and imported drafts automatically link to the currently active speaker.
+  Switching either the **Speaker** selector at the top or selecting a linked
+  draft keeps the top speaker selector, right live preview, and script editor in
+  sync (remembering each speaker's most recent draft and applying their saved
+  pace, fonts, and formatting). If you switch to a speaker who has no linked
+  draft yet while viewing another speaker's script, quick actions let you link
+  the current draft or start a new draft for them in one click.
 - **Export Config / Import (top bar)** — Click **Export Config** to download a
   portable `lan-teleprompter-config-YYYY-MM-DD.json` file containing every
   speaker profile (pace, fonts, and formatting), all speech drafts, and active

@@ -114,6 +114,7 @@ function normalizePersistedData(
 export class TeleprompterStore {
   private data: PersistedData;
   private writeChain: Promise<void> = Promise.resolve();
+  private readonly lastDraftIdBySpeaker = new Map<string, string>();
 
   constructor(private readonly filePath: string) {
     const nowIso = new Date().toISOString();
@@ -126,6 +127,7 @@ export class TeleprompterStore {
       speakers: starterSpeakers,
       drafts: starters,
     };
+    this.recordActiveDraftForSpeaker();
   }
 
   async load(): Promise<void> {
@@ -136,12 +138,16 @@ export class TeleprompterStore {
       const parsedV2 = PersistedDataV2Schema.safeParse(json);
       if (parsedV2.success) {
         this.data = normalizePersistedData(parsedV2.data);
+        this.lastDraftIdBySpeaker.clear();
+        this.recordActiveDraftForSpeaker();
         return;
       }
 
       const parsedV1 = PersistedDataV1Schema.safeParse(json);
       if (parsedV1.success) {
         this.data = normalizePersistedData(parsedV1.data);
+        this.lastDraftIdBySpeaker.clear();
+        this.recordActiveDraftForSpeaker();
         await this.persist();
         return;
       }
@@ -155,6 +161,8 @@ export class TeleprompterStore {
         );
       }
     }
+    this.lastDraftIdBySpeaker.clear();
+    this.recordActiveDraftForSpeaker();
     await this.persist();
   }
 
@@ -181,6 +189,79 @@ export class TeleprompterStore {
     return this.data.speakers.some((s) => s.id === speakerId)
       ? speakerId
       : null;
+  }
+
+  private recordActiveDraftForSpeaker(): void {
+    const activeDraft = this.data.drafts.find(
+      (d) => d.id === this.data.activeDraftId,
+    );
+    if (!activeDraft) return;
+    if (
+      activeDraft.speakerId === null ||
+      activeDraft.speakerId === undefined ||
+      activeDraft.speakerId === this.data.activeSpeakerId
+    ) {
+      this.lastDraftIdBySpeaker.set(this.data.activeSpeakerId, activeDraft.id);
+    }
+    if (activeDraft.speakerId) {
+      this.lastDraftIdBySpeaker.set(activeDraft.speakerId, activeDraft.id);
+    }
+  }
+
+  private findPreferredDraftForSpeaker(
+    speakerId: string,
+    currentDraft: Draft,
+  ): Draft | null {
+    if (currentDraft.speakerId === speakerId) {
+      return null;
+    }
+
+    const linkedDrafts = this.data.drafts.filter(
+      (draft) => draft.speakerId === speakerId,
+    );
+    if (linkedDrafts.length > 0) {
+      const rememberedId = this.lastDraftIdBySpeaker.get(speakerId);
+      if (rememberedId) {
+        const remembered = linkedDrafts.find(
+          (draft) => draft.id === rememberedId,
+        );
+        if (remembered) {
+          return remembered;
+        }
+      }
+
+      let latest = linkedDrafts[0]!;
+      let latestTime = Date.parse(latest.updatedAt);
+      for (let i = 1; i < linkedDrafts.length; i += 1) {
+        const candidate = linkedDrafts[i]!;
+        const candidateTime = Date.parse(candidate.updatedAt);
+        if (
+          Number.isFinite(candidateTime) &&
+          (!Number.isFinite(latestTime) || candidateTime > latestTime)
+        ) {
+          latest = candidate;
+          latestTime = candidateTime;
+        }
+      }
+      return latest;
+    }
+
+    // No drafts are explicitly linked to this speaker yet. If the current draft
+    // belongs to a different speaker, return to the last unlinked draft this
+    // speaker used (if any) so switching back feels seamless.
+    if (currentDraft.speakerId && currentDraft.speakerId !== speakerId) {
+      const rememberedId = this.lastDraftIdBySpeaker.get(speakerId);
+      if (rememberedId) {
+        const rememberedUnlinked = this.data.drafts.find(
+          (draft) => draft.id === rememberedId && !draft.speakerId,
+        );
+        if (rememberedUnlinked) {
+          return rememberedUnlinked;
+        }
+      }
+    }
+
+    return null;
   }
 
   private getActiveSpeakerRef(): SpeakerProfile {
@@ -264,6 +345,7 @@ export class TeleprompterStore {
 
     this.data.speakers.push(speaker);
     if (input.selectImmediately !== false) {
+      this.recordActiveDraftForSpeaker();
       this.data.activeSpeakerId = speaker.id;
     }
     await this.persist();
@@ -309,6 +391,7 @@ export class TeleprompterStore {
     if (index === -1) return false;
 
     this.data.speakers.splice(index, 1);
+    this.lastDraftIdBySpeaker.delete(id);
     for (const draft of this.data.drafts) {
       if (draft.speakerId === id) {
         draft.speakerId = null;
@@ -331,6 +414,7 @@ export class TeleprompterStore {
       this.data.activeSpeakerId = this.data.speakers[0]!.id;
     }
 
+    this.recordActiveDraftForSpeaker();
     await this.persist();
     return true;
   }
@@ -338,7 +422,16 @@ export class TeleprompterStore {
   async selectSpeaker(id: string): Promise<SpeakerProfile | null> {
     const found = this.data.speakers.find((s) => s.id === id);
     if (!found) return null;
+    this.recordActiveDraftForSpeaker();
     this.data.activeSpeakerId = found.id;
+    const preferredDraft = this.findPreferredDraftForSpeaker(
+      found.id,
+      this.getActiveDraft(),
+    );
+    if (preferredDraft) {
+      this.data.activeDraftId = preferredDraft.id;
+    }
+    this.recordActiveDraftForSpeaker();
     await this.persist();
     return cloneSpeaker(found);
   }
@@ -362,10 +455,12 @@ export class TeleprompterStore {
     };
     this.data.drafts.unshift(draft);
     if (input.selectImmediately !== false) {
+      this.recordActiveDraftForSpeaker();
       this.data.activeDraftId = draft.id;
       if (resolvedSpeakerId) {
         this.data.activeSpeakerId = resolvedSpeakerId;
       }
+      this.recordActiveDraftForSpeaker();
     }
     await this.persist();
     return cloneDraft(draft);
@@ -393,11 +488,21 @@ export class TeleprompterStore {
     };
     this.data.drafts[index] = updated;
     if (
+      current.speakerId &&
+      current.speakerId !== nextSpeakerId &&
+      this.lastDraftIdBySpeaker.get(current.speakerId) === updated.id
+    ) {
+      this.lastDraftIdBySpeaker.delete(current.speakerId);
+    }
+    if (
       patch.speakerId !== undefined &&
       updated.id === this.data.activeDraftId &&
       nextSpeakerId
     ) {
       this.data.activeSpeakerId = nextSpeakerId;
+    }
+    if (updated.id === this.data.activeDraftId) {
+      this.recordActiveDraftForSpeaker();
     }
     await this.persist();
     return cloneDraft(updated);
@@ -442,10 +547,12 @@ export class TeleprompterStore {
     const sourceIndex = this.data.drafts.findIndex((d) => d.id === sourceId);
     this.data.drafts.splice(sourceIndex + 1, 0, copy);
     if (options?.selectImmediately !== false) {
+      this.recordActiveDraftForSpeaker();
       this.data.activeDraftId = copy.id;
       if (resolvedSpeakerId) {
         this.data.activeSpeakerId = resolvedSpeakerId;
       }
+      this.recordActiveDraftForSpeaker();
     }
     await this.persist();
     return cloneDraft(copy);
@@ -456,6 +563,11 @@ export class TeleprompterStore {
     if (index === -1) return false;
 
     this.data.drafts.splice(index, 1);
+    for (const [speakerId, draftId] of this.lastDraftIdBySpeaker.entries()) {
+      if (draftId === id) {
+        this.lastDraftIdBySpeaker.delete(speakerId);
+      }
+    }
     if (this.data.drafts.length === 0) {
       const nowIso = new Date().toISOString();
       const blank: Draft = {
@@ -476,6 +588,7 @@ export class TeleprompterStore {
       if (nextActive.speakerId && this.resolveSpeakerId(nextActive.speakerId)) {
         this.data.activeSpeakerId = nextActive.speakerId;
       }
+      this.recordActiveDraftForSpeaker();
     }
 
     await this.persist();
@@ -485,10 +598,12 @@ export class TeleprompterStore {
   async selectDraft(id: string): Promise<Draft | null> {
     const found = this.data.drafts.find((d) => d.id === id);
     if (!found) return null;
+    this.recordActiveDraftForSpeaker();
     this.data.activeDraftId = found.id;
     if (found.speakerId && this.resolveSpeakerId(found.speakerId)) {
       this.data.activeSpeakerId = found.speakerId;
     }
+    this.recordActiveDraftForSpeaker();
     await this.persist();
     return cloneDraft(found);
   }
@@ -526,6 +641,8 @@ export class TeleprompterStore {
 
   async importConfig(input: StudioConfigImport): Promise<void> {
     this.data = normalizePersistedData(input);
+    this.lastDraftIdBySpeaker.clear();
+    this.recordActiveDraftForSpeaker();
     await this.persist();
   }
 }

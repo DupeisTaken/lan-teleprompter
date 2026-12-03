@@ -1,4 +1,11 @@
-import { ExternalLink, Maximize2, Pause, Play, RotateCcw } from "lucide-react";
+import {
+  ExternalLink,
+  Maximize2,
+  Pause,
+  Play,
+  RotateCcw,
+  User,
+} from "lucide-react";
 import { useRef } from "react";
 import {
   analyzeSpeech,
@@ -52,7 +59,7 @@ export function StudioPreviewPane({
       className="flex min-h-[420px] flex-1 flex-col overflow-hidden bg-[#08090b]"
     >
       {/* Slim broadcast preview bar */}
-      <div className="flex h-10 flex-wrap items-center justify-between gap-2 border-b border-[#22252e] bg-[#101116] px-3.5 text-xs">
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 border-b border-[#22252e] bg-[#101116] px-3.5 py-1.5 text-xs">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-wider uppercase">
             <span
@@ -79,19 +86,23 @@ export function StudioPreviewPane({
 
           <span className="text-zinc-700">/</span>
 
-          <span className="truncate font-medium text-zinc-200">
+          <span
+            data-testid="preview-live-title"
+            className="truncate font-medium text-zinc-200"
+          >
             {snapshot.liveTitle || "Untitled"}
           </span>
         </div>
 
         <div className="flex items-center gap-2.5 font-mono text-[11px] text-zinc-400 tabular-nums">
           {activeSpeaker && (
-            <span className="hidden max-w-[140px] truncate font-sans text-zinc-300 md:inline">
-              {activeSpeaker.name}
+            <span
+              data-testid="preview-active-speaker"
+              className="inline-flex max-w-[160px] items-center gap-1 rounded border border-[#262934] bg-[#171920] px-2 py-0.5 font-sans text-[11px] font-medium text-zinc-200"
+            >
+              <User className="h-3 w-3 shrink-0 text-zinc-400" />
+              <span className="truncate">{activeSpeaker.name}</span>
             </span>
-          )}
-          {activeSpeaker && (
-            <span className="hidden text-zinc-700 md:inline">|</span>
           )}
           <span className="hidden sm:inline">
             {snapshot.playback.wordsPerMinute} WPM

@@ -220,6 +220,72 @@ describe("TeleprompterStore", () => {
     expect(store.getActiveSpeaker().name).toBe("Default Speaker");
   });
 
+  it("auto-switches active draft when selecting a speaker and remembers each speaker's last draft", async () => {
+    const filePath = await createTempDataPath();
+    const store = new TeleprompterStore(filePath);
+    await store.load();
+
+    const defaultSpeakerId = store.getActiveSpeakerId();
+    const initialUnlinkedDraftId = store.getActiveDraftId();
+
+    const alice = await store.createSpeaker({
+      name: "Alice",
+      wordsPerMinute: 158,
+      display: { fontFamily: "hyperlegible", fontSizePx: 54 },
+    });
+    const aliceOpening = await store.createDraft({
+      title: "Alice Opening",
+      content: "Welcome from Alice.",
+      speakerId: alice.id,
+    });
+    const aliceClosing = await store.createDraft({
+      title: "Alice Closing",
+      content: "Thank you from Alice.",
+      speakerId: alice.id,
+    });
+
+    const bob = await store.createSpeaker({
+      name: "Bob",
+      wordsPerMinute: 122,
+      display: { fontFamily: "cjk-sans", fontSizePx: 48 },
+    });
+    const bobDemo = await store.createDraft({
+      title: "Bob Demo",
+      content: "Live product demo by Bob.",
+      speakerId: bob.id,
+    });
+
+    // Currently on Bob + Bob Demo. Selecting Alice auto-switches to Alice's last active draft (Alice Closing).
+    await store.selectSpeaker(alice.id);
+    expect(store.getActiveSpeakerId()).toBe(alice.id);
+    expect(store.getActiveDraftId()).toBe(aliceClosing.id);
+    expect(store.getWordsPerMinute()).toBe(158);
+
+    // Pick Alice Opening, switch to Bob, then switch back to Alice -> remembers Alice Opening
+    await store.selectDraft(aliceOpening.id);
+    await store.selectSpeaker(bob.id);
+    expect(store.getActiveDraftId()).toBe(bobDemo.id);
+    expect(store.getWordsPerMinute()).toBe(122);
+
+    await store.selectSpeaker(alice.id);
+    expect(store.getActiveDraftId()).toBe(aliceOpening.id);
+
+    // Switching back to Default Speaker (no linked drafts) restores the unlinked draft it was using
+    await store.selectSpeaker(defaultSpeakerId);
+    expect(store.getActiveSpeakerId()).toBe(defaultSpeakerId);
+    expect(store.getActiveDraftId()).toBe(initialUnlinkedDraftId);
+
+    // Switching to a brand-new speaker with no drafts stays on the current unlinked draft
+    const carol = await store.createSpeaker({
+      name: "Carol",
+      wordsPerMinute: 140,
+      selectImmediately: false,
+    });
+    await store.selectSpeaker(carol.id);
+    expect(store.getActiveSpeakerId()).toBe(carol.id);
+    expect(store.getActiveDraftId()).toBe(initialUnlinkedDraftId);
+  });
+
   it("migrates legacy v1 persisted state files to v2 without losing drafts, pace, or display", async () => {
     const filePath = await createTempDataPath();
     const legacyV1 = {
