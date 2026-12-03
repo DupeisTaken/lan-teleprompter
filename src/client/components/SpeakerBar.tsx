@@ -1,5 +1,6 @@
 import { Check, Copy, Pencil, Trash2, User, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { formatLinesPerScreen } from "../../shared/display.js";
 import type { SpeakerProfile } from "../../shared/protocol.js";
 import { getFontOption } from "../lib/fonts.js";
 
@@ -131,7 +132,7 @@ export function SpeakerBar({
             className="truncate font-mono text-[10px] text-zinc-500 tabular-nums"
           >
             {activeSpeaker.wordsPerMinute} WPM · {fontLabel} ·{" "}
-            {activeSpeaker.display.fontSizePx}px
+            {formatLinesPerScreen(activeSpeaker.display.linesPerScreen)} lines
           </span>
         )}
       </div>

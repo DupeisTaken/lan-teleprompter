@@ -180,15 +180,24 @@ speaker's natural reading rhythm:
 
 All display settings sync live across connected clients and persist to disk:
 
-- **Text Size**: `24–110 px` (default `48 px`)
-- **Top & Bottom Edge Fade**: `0–42%` (default `28%`) — softens lines entering
+- **Lines per Screen**: `2–24` lines with decimal precision (`0.1` slider step,
+  direct decimal input such as `4.25`, default `6`, presets `3 / 4 / 5 / 6 / 8 / 12`)
+  — sizes text automatically relative to screen height so 1080p, 1440p, and 4K
+  displays render the exact same number of lines and physical text scale (for a
+  27" screen at 7–8 m, `3.5–5` lines per screen fills the display cleanly)
+- **Screen Aspect Ratio**: `16:9` (default), `16:10`, `4:3`, `21:9`, `9:16`,
+  `3:4`, or `Custom` (`W:H`) — shapes the Studio right-hand mini-screen preview
+  to match your target monitor with accurate line breaks and margins
+- **Line Spacing**: `1.05–2.20` (default `1.35`)
+- **Side Margins**: `2–28%` (default `5%`) — text spans the full display width
+  minus your chosen side margins
+- **Top & Bottom Edge Fade**: `0–42%` (default `18%`) — softens lines entering
   and leaving the reading viewport
-- **Line Spacing**: `1.15–2.20` (default `1.50`)
-- **Side Margins**: `4–28%` (default `10%`)
 - **Mirror X / Mirror Y**: Flips the script horizontally or vertically for
   beam-splitter teleprompter glass (vertical mirror also inverts drag/wheel
   scroll direction so gestures remain natural)
-- **Focus Guide**: Toggles the reading band and side chevrons (`▸` / `◂`)
+- **Side Anchors**: Toggles the proportionally scaled side chevrons (`▸` / `◂`)
+  aligned to the active reading line
 - **Themes**: **Studio Black** (`studio-dark`), **Paper Light** (`paper-light`),
   and **Amber Contrast** (`amber-contrast`)
 

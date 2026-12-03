@@ -1,3 +1,4 @@
+import { DEFAULT_LINES_PER_SCREEN } from "./display.js";
 import {
   DEFAULT_WPM,
   type DisplaySettings,
@@ -7,10 +8,10 @@ import {
 } from "./protocol.js";
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
-  fontSizePx: 44,
-  lineHeight: 1.55,
-  horizontalPaddingPct: 12,
-  fadeDepthPct: 28,
+  linesPerScreen: DEFAULT_LINES_PER_SCREEN,
+  lineHeight: 1.35,
+  horizontalPaddingPct: 5,
+  fadeDepthPct: 18,
   mirrorHorizontal: false,
   mirrorVertical: false,
   showReadingGuide: true,
@@ -18,6 +19,9 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   theme: "studio-dark",
   fontFamily: "system-sans",
   textDirection: "auto",
+  aspectRatio: "16:9",
+  customAspectWidth: 16,
+  customAspectHeight: 9,
 };
 
 export function createDefaultPlaybackState(nowMs: number): PlaybackState {

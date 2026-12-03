@@ -1,18 +1,32 @@
 import {
   ExternalLink,
   Maximize2,
+  Monitor,
   Pause,
   Play,
   RotateCcw,
   User,
 } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  ASPECT_RATIO_OPTIONS,
+  MAX_CUSTOM_ASPECT,
+  MIN_CUSTOM_ASPECT,
+  computeVirtualStageSize,
+  fitAspectBox,
+  formatAspectRatioLabel,
+  formatLinesPerScreen,
+  resolveAspectRatioValue,
+} from "../../shared/display.js";
 import {
   analyzeSpeech,
   estimateDurationSeconds,
   formatDuration,
 } from "../../shared/pace.js";
-import type { TeleprompterSnapshot } from "../../shared/protocol.js";
+import type {
+  DisplaySettingsPatch,
+  TeleprompterSnapshot,
+} from "../../shared/protocol.js";
 import { TeleprompterCanvas } from "./TeleprompterCanvas.js";
 
 export interface StudioPreviewPaneProps {
@@ -21,6 +35,7 @@ export interface StudioPreviewPaneProps {
   onTogglePlay: () => void;
   onReset: () => void;
   onManualSeek: (progress: number) => void;
+  onUpdateDisplay: (patch: DisplaySettingsPatch) => void;
 }
 
 export function StudioPreviewPane({
@@ -29,8 +44,12 @@ export function StudioPreviewPane({
   onTogglePlay,
   onReset,
   onManualSeek,
+  onUpdateDisplay,
 }: StudioPreviewPaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const stageWellRef = useRef<HTMLDivElement | null>(null);
+  const [matteSize, setMatteSize] = useState({ width: 640, height: 360 });
+
   const activeSpeaker =
     snapshot.speakers.find((s) => s.id === snapshot.activeSpeakerId) ??
     snapshot.speakers[0];
@@ -42,6 +61,48 @@ export function StudioPreviewPane({
   const elapsedSeconds = totalSeconds * progress;
   const remainingSeconds = Math.max(0, totalSeconds - elapsedSeconds);
 
+  const measureMatte = () => {
+    const well = stageWellRef.current;
+    if (!well) return;
+    if (well.clientWidth > 0 && well.clientHeight > 0) {
+      setMatteSize({
+        width: well.clientWidth,
+        height: well.clientHeight,
+      });
+    }
+  };
+
+  useLayoutEffect(() => {
+    measureMatte();
+  }, []);
+
+  useEffect(() => {
+    const well = stageWellRef.current;
+    if (!well || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measureMatte());
+    observer.observe(well);
+    return () => observer.disconnect();
+  }, []);
+
+  const ratio = resolveAspectRatioValue(
+    snapshot.display.aspectRatio,
+    snapshot.display.customAspectWidth,
+    snapshot.display.customAspectHeight,
+  );
+  const aspectLabel = formatAspectRatioLabel(
+    snapshot.display.aspectRatio,
+    snapshot.display.customAspectWidth,
+    snapshot.display.customAspectHeight,
+  );
+  const stageSize = computeVirtualStageSize(ratio);
+
+  const mattePadding = matteSize.width < 480 ? 12 : 24;
+  const availWidth = Math.max(120, matteSize.width - mattePadding * 2);
+  const availHeight = Math.max(120, matteSize.height - mattePadding * 2);
+  const previewBox = fitAspectBox(availWidth, availHeight, ratio);
+  const previewScale =
+    previewBox.height > 0 ? previewBox.height / stageSize.height : 0.333;
+
   const handleFullscreen = () => {
     const el = containerRef.current;
     if (!el) return;
@@ -50,6 +111,19 @@ export function StudioPreviewPane({
     } else {
       void el.requestFullscreen?.().catch(() => undefined);
     }
+  };
+
+  const handleCustomDimension = (
+    field: "customAspectWidth" | "customAspectHeight",
+    raw: string,
+  ) => {
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return;
+    const clamped = Math.min(
+      MAX_CUSTOM_ASPECT,
+      Math.max(MIN_CUSTOM_ASPECT, parsed),
+    );
+    onUpdateDisplay({ aspectRatio: "custom", [field]: clamped });
   };
 
   return (
@@ -160,17 +234,111 @@ export function StudioPreviewPane({
         </div>
       </div>
 
-      {/* Live Teleprompter Viewport */}
-      <TeleprompterCanvas
-        content={snapshot.liveContent}
-        display={snapshot.display}
-        progress={progress}
-        isPlaying={snapshot.playback.isPlaying}
-        manualMode={snapshot.playback.manualMode}
-        previewScale={0.8}
-        onManualSeek={onManualSeek}
-        className="min-h-[340px] flex-1"
-      />
+      {/* Aspect-locked WYSIWYG mini stage monitor inside dark studio matte */}
+      <div
+        ref={stageWellRef}
+        className="relative min-h-[260px] flex-1 overflow-hidden bg-[#050608]"
+      >
+        <div
+          data-testid="studio-preview-screen"
+          data-aspect-ratio={aspectLabel}
+          data-virtual-width={stageSize.width}
+          data-virtual-height={stageSize.height}
+          style={{
+            width: `${Math.round(previewBox.width)}px`,
+            height: `${Math.round(previewBox.height)}px`,
+          }}
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[3px] border border-[#2b303c] shadow-[0_14px_40px_rgba(0,0,0,0.72)] ring-1 ring-white/[0.04]"
+        >
+          <div
+            style={{
+              width: `${stageSize.width}px`,
+              height: `${stageSize.height}px`,
+              transform: `scale(${previewScale})`,
+              transformOrigin: "top left",
+            }}
+          >
+            <TeleprompterCanvas
+              content={snapshot.liveContent}
+              display={snapshot.display}
+              progress={progress}
+              isPlaying={snapshot.playback.isPlaying}
+              manualMode={snapshot.playback.manualMode}
+              virtualWidth={stageSize.width}
+              virtualHeight={stageSize.height}
+              interactionScale={previewScale}
+              onManualSeek={onManualSeek}
+              className="h-full w-full"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Preview screen aspect ratio & geometry strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1e212b] bg-[#0c0d12] px-3.5 py-1.5 text-[11px]">
+        <div className="flex items-center gap-2 font-mono text-zinc-400 tabular-nums">
+          <Monitor className="h-3.5 w-3.5 text-zinc-500" />
+          <span className="text-zinc-300">{aspectLabel}</span>
+          <span className="text-zinc-700">·</span>
+          <span>
+            {formatLinesPerScreen(snapshot.display.linesPerScreen)} lines/screen
+          </span>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Preview screen aspect ratio"
+          className="flex flex-wrap items-center gap-1"
+        >
+          {ASPECT_RATIO_OPTIONS.map((option) => {
+            const active = snapshot.display.aspectRatio === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={active}
+                title={option.note}
+                onClick={() => onUpdateDisplay({ aspectRatio: option.id })}
+                className={`rounded border px-1.5 py-0.5 font-mono text-[10px] transition ${
+                  active
+                    ? "border-zinc-200 bg-zinc-100 font-semibold text-zinc-950"
+                    : "border-[#262934] bg-[#14161c] text-zinc-400 hover:border-zinc-500 hover:text-zinc-100"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+
+          {snapshot.display.aspectRatio === "custom" && (
+            <div className="ml-1 flex items-center gap-1 font-mono text-[10px] text-zinc-400">
+              <input
+                type="number"
+                aria-label="Custom aspect width"
+                min={MIN_CUSTOM_ASPECT}
+                max={MAX_CUSTOM_ASPECT}
+                value={snapshot.display.customAspectWidth}
+                onChange={(e) =>
+                  handleCustomDimension("customAspectWidth", e.target.value)
+                }
+                className="w-12 rounded border border-[#2a2d38] bg-[#0a0b0e] px-1.5 py-0.5 text-center text-zinc-100 tabular-nums focus:border-zinc-400 focus:outline-none"
+              />
+              <span className="text-zinc-600">:</span>
+              <input
+                type="number"
+                aria-label="Custom aspect height"
+                min={MIN_CUSTOM_ASPECT}
+                max={MAX_CUSTOM_ASPECT}
+                value={snapshot.display.customAspectHeight}
+                onChange={(e) =>
+                  handleCustomDimension("customAspectHeight", e.target.value)
+                }
+                className="w-12 rounded border border-[#2a2d38] bg-[#0a0b0e] px-1.5 py-0.5 text-center text-zinc-100 tabular-nums focus:border-zinc-400 focus:outline-none"
+              />
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* Minimal scrub bar */}
       <div className="flex h-9 items-center gap-3 border-t border-[#22252e] bg-[#101116] px-3.5">

@@ -31,7 +31,7 @@ function createMockClient(
       display: {
         ...DEFAULT_DISPLAY_SETTINGS,
         fontFamily: "cjk-sans" as const,
-        fontSizePx: 52,
+        linesPerScreen: 4.5,
         theme: "amber-contrast" as const,
       },
       createdAt: nowIso,
@@ -117,6 +117,79 @@ describe("StudioWorkspace UI", () => {
     const anchors = screen.getByTestId("teleprompter-side-anchors");
     expect(anchors).toBeInTheDocument();
     expect(anchors.className).not.toContain("bg-");
+
+    // Studio preview renders an aspect-locked mini 16:9 screen with full-width text (no max-w-4xl cap)
+    const previewScreen = screen.getByTestId("studio-preview-screen");
+    expect(previewScreen).toHaveAttribute("data-aspect-ratio", "16:9");
+    expect(previewScreen).toHaveAttribute("data-virtual-width", "1920");
+    expect(previewScreen).toHaveAttribute("data-virtual-height", "1080");
+
+    const textColumn = screen.getByTestId("teleprompter-text-column");
+    expect(textColumn.className).not.toContain("max-w-4xl");
+    expect(textColumn.className).toContain("w-full");
+
+    // Speaker summary reflects lines per screen
+    expect(screen.getByTestId("active-speaker-summary").textContent).toContain(
+      "6 lines",
+    );
+  });
+
+  it("updates lines per screen and preview aspect ratio (including custom W:H)", async () => {
+    const user = userEvent.setup();
+    const client = createMockClient();
+    const { rerender } = render(<StudioWorkspace client={client} />);
+
+    // Switch preview aspect ratio directly from the preview geometry bar
+    await user.click(screen.getByRole("button", { name: /^4:3$/i }));
+    expect(client.updateDisplay).toHaveBeenCalledWith({ aspectRatio: "4:3" });
+
+    // Switch to Display & Fonts tab and choose 4 lines per screen for long-distance stage reading
+    await user.click(screen.getByRole("tab", { name: /Display & Fonts/i }));
+    await user.click(
+      screen.getByRole("button", { name: /4 lines per screen/i }),
+    );
+    expect(client.updateDisplay).toHaveBeenCalledWith({ linesPerScreen: 4 });
+
+    // Supports fine decimal line counts via direct numeric input and 0.1-step slider
+    const exactLinesInput = screen.getByLabelText("Exact lines per screen");
+    fireEvent.change(exactLinesInput, { target: { value: "4.25" } });
+    expect(client.updateDisplay).toHaveBeenCalledWith({
+      linesPerScreen: 4.25,
+    });
+
+    const linesSlider = screen.getByLabelText("Lines per Screen");
+    expect(linesSlider).toHaveAttribute("step", "0.1");
+    fireEvent.change(linesSlider, { target: { value: "3.7" } });
+    expect(client.updateDisplay).toHaveBeenCalledWith({
+      linesPerScreen: 3.7,
+    });
+
+    // Re-render with custom 21:10 aspect ratio and 4 lines/screen
+    const updatedClient = createMockClient({
+      snapshot: {
+        ...client.snapshot!,
+        display: {
+          ...client.snapshot!.display,
+          linesPerScreen: 4,
+          aspectRatio: "custom",
+          customAspectWidth: 21,
+          customAspectHeight: 10,
+        },
+      },
+    });
+    rerender(<StudioWorkspace client={updatedClient} />);
+
+    const previewScreen = screen.getByTestId("studio-preview-screen");
+    expect(previewScreen).toHaveAttribute("data-aspect-ratio", "21:10");
+    expect(previewScreen).toHaveAttribute("data-virtual-width", "2268");
+    expect(previewScreen).toHaveAttribute("data-virtual-height", "1080");
+
+    const customWidthInput = screen.getByLabelText("Custom aspect width");
+    fireEvent.change(customWidthInput, { target: { value: "32" } });
+    expect(updatedClient.updateDisplay).toHaveBeenCalledWith({
+      aspectRatio: "custom",
+      customAspectWidth: 32,
+    });
   });
 
   it("toggles scrolling speed, manual mode, multilanguage font family, and saves a named draft copy", async () => {

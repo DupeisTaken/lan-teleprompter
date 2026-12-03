@@ -135,7 +135,6 @@ export function DisplayPage() {
         progress={progress}
         isPlaying={snapshot.playback.isPlaying}
         manualMode={snapshot.playback.manualMode}
-        previewScale={1}
         onManualSeek={(next) => client.seekProgress(next)}
         className="h-full w-full flex-1"
       />

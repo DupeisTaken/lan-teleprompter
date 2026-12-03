@@ -10,6 +10,7 @@ local network.
 | Path                     | Responsibility                                                                                                |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `src/shared/protocol.ts` | Zod schemas and TypeScript types for drafts, display settings, playback state, WS/REST I/O                    |
+| `src/shared/display.ts`  | Pure lines-per-screen typography math, aspect-ratio presets/clamping, and virtual stage geometry              |
 | `src/shared/playback.ts` | Deterministic progress interpolation, anchor rebasing, play/pause/manual/seek transitions                     |
 | `src/shared/pace.ts`     | Word-length, syllable, script (Latin/CJK/RTL/Indic), number, and pause-aware pace analysis (`analyzeSpeech`)  |
 | `src/shared/defaults.ts` | Default display settings, default playback state, calibration passages, starter drafts                        |
@@ -169,6 +170,18 @@ Implemented in `src/shared/pace.ts`:
 `DisplaySettingsSchema` (`src/shared/protocol.ts`) persists and synchronizes
 display typography across LAN peers:
 
+- **`linesPerScreen`**: Resolution-independent text sizing (`2–24`, default
+  `6`) computed in `src/shared/display.ts` as
+  `fontSize = stageHeight / (linesPerScreen * lineHeight)`. Because typography
+  scales directly with viewport height rather than raw CSS pixels, 1080p, 1440p,
+  4K, and DPI-scaled displays show the same physical text proportions and line
+  count. Legacy `fontSizePx` configs are migrated automatically on load/import.
+- **`aspectRatio`** (`"16:9"`, `"16:10"`, `"4:3"`, `"21:9"`, `"9:16"`, `"3:4"`,
+  or `"custom"` with `customAspectWidth` / `customAspectHeight`): Drives the
+  Studio right-hand WYSIWYG mini-screen (`StudioPreviewPane`), which renders a
+  virtual `1080`-tall stage uniformly scaled to fit its bezel so line wraps,
+  full-width margins (`2–28%`, without a fixed pixel max-width cap), and fade
+  match the dedicated `/display` screen.
 - **`fontFamily`**: `"system-sans"` (`IBM Plex Sans`), `"hyperlegible"`
   (`Atkinson Hyperlegible Next Variable`), `"cjk-sans"` (native CJK optical
   stack with `line-break: strict`), `"editorial-serif"` (`Source Serif 4
@@ -177,10 +190,10 @@ Variable`), or `"mono-cue"` (`IBM Plex Mono`). Webfont WOFF2 subsets are
   while `Inter Variable` and `IBM Plex Mono` style the Studio chrome.
 - **`textDirection`**: `"auto"`, `"ltr"`, or `"rtl"` applied per paragraph on
   the teleprompter canvas, script editor, and Read Testing modal.
-- **Side anchors & edge fade**: `TeleprompterCanvas` renders minimal left/right
-  side anchor markers aligned to the target line midpoint without shading over
-  the text, paired with adjustable top and bottom edge fade (`fadeDepthPct`,
-  `0–42%`).
+- **Side anchors & edge fade**: `TeleprompterCanvas` renders proportionally
+  scaled left/right side anchor triangles aligned to the target line midpoint
+  without shading over the text, paired with adjustable top and bottom edge fade
+  (`fadeDepthPct`, `0–42%`).
 
 ## Persistence and atomic JSON store
 

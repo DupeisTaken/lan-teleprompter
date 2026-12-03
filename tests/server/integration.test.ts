@@ -245,7 +245,7 @@ describe("LAN server HTTP + WebSocket synchronization", () => {
         body: JSON.stringify({
           name: "Keynote Host",
           wordsPerMinute: 145,
-          display: { fontFamily: "hyperlegible", fontSizePx: 50 },
+          display: { fontFamily: "hyperlegible", linesPerScreen: 5 },
         }),
       },
     );
@@ -260,9 +260,10 @@ describe("LAN server HTTP + WebSocket synchronization", () => {
         wordsPerMinute: 115,
         display: {
           fontFamily: "cjk-sans",
-          fontSizePx: 60,
+          linesPerScreen: 4,
           lineHeight: 1.8,
           theme: "amber-contrast",
+          aspectRatio: "4:3",
         },
       }),
     });
@@ -281,7 +282,8 @@ describe("LAN server HTTP + WebSocket synchronization", () => {
         s.display.fontFamily === "cjk-sans" &&
         s.display.theme === "amber-contrast",
     );
-    expect(speakerBSnap.display.fontSizePx).toBe(60);
+    expect(speakerBSnap.display.linesPerScreen).toBe(4);
+    expect(speakerBSnap.display.aspectRatio).toBe("4:3");
 
     // Export full studio configuration to JSON
     const exportRes = await fetch(`${baseUrl}/api/config/export`);
@@ -301,7 +303,7 @@ describe("LAN server HTTP + WebSocket synchronization", () => {
       wordsPerMinute: 145,
       display: expect.objectContaining({
         fontFamily: "hyperlegible",
-        fontSizePx: 50,
+        linesPerScreen: 5,
       }),
     });
     expect(
@@ -311,9 +313,10 @@ describe("LAN server HTTP + WebSocket synchronization", () => {
       wordsPerMinute: 115,
       display: expect.objectContaining({
         fontFamily: "cjk-sans",
-        fontSizePx: 60,
+        linesPerScreen: 4,
         lineHeight: 1.8,
         theme: "amber-contrast",
+        aspectRatio: "4:3",
       }),
     });
 
@@ -325,7 +328,7 @@ describe("LAN server HTTP + WebSocket synchronization", () => {
         s.playback.wordsPerMinute === 145 &&
         s.display.fontFamily === "hyperlegible",
     );
-    expect(switchedSnap.display.fontSizePx).toBe(50);
+    expect(switchedSnap.display.linesPerScreen).toBe(5);
 
     // Delete Speaker B and verify import restores both speakers & broadcasts to display
     const delRes = await fetch(
