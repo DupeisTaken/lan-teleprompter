@@ -37,6 +37,8 @@ npm run build
 npm start
 ```
 
+On macOS you can instead double-click `start-macos.command`: it installs, builds, seeds the TEDx SHBS 2027 preset from `presets/` on first launch, and opens the Studio (see [Double-click launch on macOS](docs/guides/lan-setup.md#double-click-launch-on-macos)).
+
 Environment variables:
 
 - `PORT` — HTTP/WebSocket listen port (default `3000`)

@@ -31,6 +31,24 @@ By default, the server binds to `0.0.0.0:3000` and serves both the Studio UI
 (`/`), the Fullscreen Display (`/display`), the REST API (`/api/*`), and the
 WebSocket hub (`/ws`) on the same port.
 
+### Double-click launch on macOS
+
+Double-click `start-macos.command` in Finder. It opens a Terminal window that:
+
+1. Finds Node.js 22+ (including nvm and Homebrew installs that Finder does not
+   load from shell profiles).
+2. Runs `npm ci` on first launch and `npm run build` whenever `src/`,
+   `index.html`, or `package.json` is newer than the last build.
+3. Copies the preset in `PRESET` (default `presets/tedx-shbs-2027.json`) to
+   `data/studio-state.json` when no studio data exists yet. Existing data is
+   never overwritten.
+4. Starts the production server on `PORT` (default `3000`) and opens the Studio.
+   If the server is already running, it only opens the Studio.
+
+Close the Terminal window to stop the server. On a Mac that received the folder
+through AirDrop or a messaging app, the first launch may need **right-click →
+Open** to pass Gatekeeper.
+
 ### Development mode
 
 ```bash
@@ -98,6 +116,12 @@ Every speaker can keep their own saved pace, font, and formatting settings:
   speaker profile (pace, fonts, and formatting), all speech drafts, and active
   selections. Click **Import** to restore a saved configuration file across all
   connected LAN screens.
+- **Event presets (`presets/`)** — Ready-made configuration files in the same
+  export format. `presets/tedx-shbs-2027.json` holds the eight TEDx SHBS 2027
+  talks: one speaker profile and one linked draft per speaker, in the language
+  each speaker presents in (speakers 1–5 English at 135 WPM, speakers 6–8
+  Chinese at 220 WPM with the CJK font). Load it with **Import**, or let
+  `start-macos.command` seed it on first launch.
 
 ### Playback and scrolling
 

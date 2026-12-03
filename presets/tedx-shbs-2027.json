@@ -1,0 +1,243 @@
+{
+  "format": "lan-teleprompter-config",
+  "version": 2,
+  "exportedAt": "2026-12-03T01:31:07.435Z",
+  "activeSpeakerId": "speaker-1",
+  "activeDraftId": "draft-1",
+  "speakers": [
+    {
+      "id": "speaker-1",
+      "name": "1. Sarah Chen",
+      "wordsPerMinute": 135,
+      "display": {
+        "fontSizePx": 46,
+        "lineHeight": 1.5,
+        "horizontalPaddingPct": 10,
+        "fadeDepthPct": 28,
+        "mirrorHorizontal": false,
+        "mirrorVertical": false,
+        "showReadingGuide": true,
+        "readingGuideOffsetPct": 36,
+        "theme": "studio-dark",
+        "fontFamily": "system-sans",
+        "textDirection": "ltr"
+      },
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z"
+    },
+    {
+      "id": "speaker-2",
+      "name": "2. Hayden Guan",
+      "wordsPerMinute": 135,
+      "display": {
+        "fontSizePx": 46,
+        "lineHeight": 1.5,
+        "horizontalPaddingPct": 10,
+        "fadeDepthPct": 28,
+        "mirrorHorizontal": false,
+        "mirrorVertical": false,
+        "showReadingGuide": true,
+        "readingGuideOffsetPct": 36,
+        "theme": "studio-dark",
+        "fontFamily": "system-sans",
+        "textDirection": "ltr"
+      },
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z"
+    },
+    {
+      "id": "speaker-3",
+      "name": "3. Yomi Chen",
+      "wordsPerMinute": 135,
+      "display": {
+        "fontSizePx": 46,
+        "lineHeight": 1.5,
+        "horizontalPaddingPct": 10,
+        "fadeDepthPct": 28,
+        "mirrorHorizontal": false,
+        "mirrorVertical": false,
+        "showReadingGuide": true,
+        "readingGuideOffsetPct": 36,
+        "theme": "studio-dark",
+        "fontFamily": "system-sans",
+        "textDirection": "ltr"
+      },
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z"
+    },
+    {
+      "id": "speaker-4",
+      "name": "4. Ethan Lu",
+      "wordsPerMinute": 135,
+      "display": {
+        "fontSizePx": 46,
+        "lineHeight": 1.5,
+        "horizontalPaddingPct": 10,
+        "fadeDepthPct": 28,
+        "mirrorHorizontal": false,
+        "mirrorVertical": false,
+        "showReadingGuide": true,
+        "readingGuideOffsetPct": 36,
+        "theme": "studio-dark",
+        "fontFamily": "system-sans",
+        "textDirection": "ltr"
+      },
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z"
+    },
+    {
+      "id": "speaker-5",
+      "name": "5. Jeffery Huang",
+      "wordsPerMinute": 135,
+      "display": {
+        "fontSizePx": 46,
+        "lineHeight": 1.5,
+        "horizontalPaddingPct": 10,
+        "fadeDepthPct": 28,
+        "mirrorHorizontal": false,
+        "mirrorVertical": false,
+        "showReadingGuide": true,
+        "readingGuideOffsetPct": 36,
+        "theme": "studio-dark",
+        "fontFamily": "system-sans",
+        "textDirection": "ltr"
+      },
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z"
+    },
+    {
+      "id": "speaker-6",
+      "name": "6. 吴星瑶",
+      "wordsPerMinute": 220,
+      "display": {
+        "fontSizePx": 52,
+        "lineHeight": 1.6,
+        "horizontalPaddingPct": 10,
+        "fadeDepthPct": 28,
+        "mirrorHorizontal": false,
+        "mirrorVertical": false,
+        "showReadingGuide": true,
+        "readingGuideOffsetPct": 36,
+        "theme": "studio-dark",
+        "fontFamily": "cjk-sans",
+        "textDirection": "ltr"
+      },
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z"
+    },
+    {
+      "id": "speaker-7",
+      "name": "7. 尹琼",
+      "wordsPerMinute": 220,
+      "display": {
+        "fontSizePx": 52,
+        "lineHeight": 1.6,
+        "horizontalPaddingPct": 10,
+        "fadeDepthPct": 28,
+        "mirrorHorizontal": false,
+        "mirrorVertical": false,
+        "showReadingGuide": true,
+        "readingGuideOffsetPct": 36,
+        "theme": "studio-dark",
+        "fontFamily": "cjk-sans",
+        "textDirection": "ltr"
+      },
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z"
+    },
+    {
+      "id": "speaker-8",
+      "name": "8. 龙承凤",
+      "wordsPerMinute": 220,
+      "display": {
+        "fontSizePx": 52,
+        "lineHeight": 1.6,
+        "horizontalPaddingPct": 10,
+        "fadeDepthPct": 28,
+        "mirrorHorizontal": false,
+        "mirrorVertical": false,
+        "showReadingGuide": true,
+        "readingGuideOffsetPct": 36,
+        "theme": "studio-dark",
+        "fontFamily": "cjk-sans",
+        "textDirection": "ltr"
+      },
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z"
+    }
+  ],
+  "drafts": [
+    {
+      "id": "draft-1",
+      "title": "1. Sarah Chen — What Else Could Be True?",
+      "content": "It’s Sunday afternoon. 3:30. You get on Line 17. You sit down next to a man. Maybe forty. Two kids with him—three, four years old. They’re climbing all over the seats. Screaming. Laughing. Banging on the handrails.\n\nAnd the father? He just sits there. Staring. Doing nothing.\n\nYou feel anger rising. Why is this guy not doing anything? Does he not care? Is this how he raises his kids?\n\nThe screaming gets louder. One kid starts pounding on the seat right next to you. You’ve had enough. You turn around and say to him, “Excuse me. Can you please control your kids? This is a public space.”\n\nHe looks at you. For a second, he seems like he’s somewhere else. Then he says:\n\n“I’m so sorry. I really am. I just… I don’t have the energy right now. Their mother just passed away.”\n\nYour anger. Where did it go?\n\nIt didn’t go away because you’re a forgiving person. It went away because you realized—you were looking at one side of a story you didn’t know.\n\nThat moment is what I want to talk about today.\n\nWe see one side of a person—and we act like we’ve seen the whole thing.\n\nI’m not here to tell you to be nicer. I’m here because I have been that person. I have judged someone based on the side I saw.\n\nAnd I think most of us do this every day. Not because we’re bad people. Because we’re human.\n\nI have a friend. I will call her C here.\n\nThere was a time when she painted her nails in such a way that when she curled her fingers together like this... (demonstrate), they looked like a tiny caterpillar. I don't know how she came up with that idea, but honestly, I thought it was brilliant. She also somehow knew every meme on the internet. I was actually pretty jealous of her at the time. I mean, how does someone maintain a 4.0 unweighted GPA while being chronically online? I thought: This person has it all figured out.\n\nShe also had ADHD. To me, that was just one part of her. It didn’t change how I saw her.\n\nBut her parents saw something else. They were worried. Deeply worried. They had even talked about sending her to a mental hospital.\n\nAnd I remember thinking: Why? She looks fine to me. How can you see her so differently?\n\nI didn’t know what they saw at home. I didn’t know what happened after she left school. I didn’t know the nights they had. I only knew my version of her.\n\nAnd here’s the uncomfortable part: while I was judging her parents—I was doing the exact same thing to them. I saw their decision. I didn’t see their fear.\n\nI knew one side of my friend. They knew another. Neither of us had the whole story.\n\nThis doesn’t just happen with big things. It happens with tiny things. Every day. Psychology actually has a term for one way we make these kinds of judgments: the fundamental attribution error. It's our tendency to explain someone's behavior through their personal characteristics while overlooking the circumstances surrounding them.\n\nIn other words, we see what someone does and quickly decide what kind of person they are, without considering what might be influencing their behavior.\n\nAnd this doesn't only happen in serious situations. It happens in ordinary high school life, too.\n\nYou say hi to someone in the hallway. You're trying to be friendly, but they give you a quick \"hey\" and keep walking. It's easy to assume they're being cold or don't want to talk to you.\n\nBut maybe they're having a difficult day. Maybe they're distracted. Or maybe they simply didn't know what to say.\n\nOf course, we can't know which explanation is correct. That's exactly the point. Our first interpretation isn't necessarily the only one.\n\nThis is where the in-between begins.\n\nAnd I know what you’re thinking.\n\n“I don’t do that.”\n\nMaybe you don’t. But here’s what I want to say: when you decide you already know the whole story, the person who suffers most is you.\n\nYou carry the anger. You replay the scene. You build a whole case in your head against someone who might not even know they hurt you.\n\nAnd that case? You’re the only one in the courtroom.\n\nYou can pause, just for a second, and ask: “What else might be true?” —you give yourself a way out. Not because they’re off the hook. But because you are.\n\nSo next time someone brushes past you in the hallway. Next time a friend doesn’t text back.\n\nNext time you see a parent on the subway who isn’t controlling their kids.\n\nBefore you decide you know who they are—pause.\n\nAsk yourself one question: “What else might be true?”\n\nYou don’t have to find the answer. You just have to remember that there is one. And that you might not be seeing it.\n\nBecause the world is bigger than your side of it.\n\nAnd the people around you—they are carrying stories you haven’t heard yet.\n\nThat doesn’t make them right. But it makes them real.\n\nAnd it makes you someone who sees people—not just sides.\n\nThank you.\n",
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z",
+      "copiedFromId": null,
+      "speakerId": "speaker-1"
+    },
+    {
+      "id": "draft-2",
+      "title": "2. Hayden Guan — Between Roots and Routes",
+      "content": "“Where are you from?” Whenever someone asks me this question, I almost have to check whether my dad is around before deciding how to answer. If I say Wenzhou, my dad will probably correct me immediately: “No, you're from Longyou.” Well, he's from Longyou. But I was born and raised in Wenzhou, where I spent almost fifteen years of my life. I'm familiar with its streets, its rivers, and the way people speak there. To me, calling myself a Wenzhou native feels perfectly natural.\n\nThen I moved to Shanghai for high school, where I spent nearly four years. Last year, my family moved to Hangzhou. To make things a little more complicated, my mom is from Lishui. So, where am I really from? For a long time, I thought there had to be one correct answer to this question. But gradually, I realized that I was living in between two things: the roots I inherited and the routes I continue to take. And perhaps I'm not the only one.\n\nI used to wonder why my dad cared so much about whether I identified myself as someone from Longyou. After all, I had spent far more time in Wenzhou than in Longyou. In his book From the Soil, Chinese sociologist Fei Xiaotong described a rural society in which people were born and died on the same land. Unlike factories, farmland cannot be relocated. In traditional agricultural society, farming tied people closely to the land. Generation after generation, people lived in the same village, surrounded by familiar faces. Knowing where someone came from could often tell us a great deal about their family, their history, and even their identity. Even when people began leaving their villages to work in cities, many still returned to their hometowns. In China, we have a rather romantic expression for this: Luoye Guigen — fallen leaves return to their roots.\n\nBut what if their children grow up somewhere else? Imagine a child who has grown up in Shanghai. Every Chinese New Year, his parents tell him, “Come on, we're going back home!” But the child is confused: “Aren't we already home?” The parents are returning to the place where they grew up, while the child is leaving the place where he is growing up. Same family. Two generations. Sitting on the very same train. For one generation, it's a journey home. For the other, it's a journey away from home.\n\nWhen I think about my dad and myself, I see a similar difference between us. When he speaks of Longyou, he thinks of his childhood, his family, and the place that shaped him. When I speak of Wenzhou, I think of the same things. We are not necessarily disagreeing about geography. Rather, we are answering the same question based on different life experiences.\n\nBut moving to Shanghai for high school made this question even more complicated for me. When I first arrived, Shanghai was simply the city where I was going to study. Wenzhou was still my home. But how does a place we simply move to gradually become a place where we feel we belong? Think about your first few weeks in a new city. You keep checking your phone to make sure you're taking the right subway exit. You don't know where to eat, and you hardly know anyone. But gradually, without you even noticing, things begin to change. You no longer need to check the map. The owner of the little store on the corner begins to recognize your face. One Saturday afternoon, a friend texts you, “Hey, are you coming?”\n\nIndividually, none of these moments seems particularly significant. But as they accumulate, they create something that did not exist before. After nearly four years in Shanghai, it was no longer simply a place where I had gone to study. It had become part of my life. And leaving Shanghai made me realize something else: leaving a place does not mean that everything we have built there disappears. The friendships, the memories, and the changes we have gone through are not left behind simply because we have changed our address. We carry them with us as we continue moving forward.\n\nI think many of us are experiencing something similar today. We may grow up in one city, study in another, and eventually build our lives somewhere completely different. Sometimes, just as we begin to develop a sense of belonging to a place, it is already time to leave. We may feel that we have to choose between cherishing where we come from and embracing where we are going. But do we really have to choose?\n\nI gradually came to understand that recognizing Wenzhou as my home does not mean denying my father's roots in Longyou. Nor does allowing Shanghai to become part of who I am make Wenzhou any less important to me. Perhaps we do not have to take away a part of our sense of belonging to one place in order to give it to another. Our sense of belonging itself can grow.\n\nThis is also how I have come to understand In Between. It does not necessarily mean being caught between two places, unsure of where we belong. It can also mean carrying with us what we have inherited, while allowing new experiences to continue shaping who we are.\n\nWe are, indeed, products of the land. The land shapes not only our stomachs, but also our bones and our blood. It is where we grew up and where we have walked the most familiar roads. Yet we are neither rice stalks nor trees, rooted in a single place for our entire lives. Perhaps our roots can continue to grow along the routes we take.\n",
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z",
+      "copiedFromId": null,
+      "speakerId": "speaker-2"
+    },
+    {
+      "id": "draft-3",
+      "title": "3. Yomi Chen — Ordinary Without A Verdict",
+      "content": "I have a confession. For most of my life, I secretly believed I was the chosen one. I never said it out loud.\n\nBut I judged people quietly. I ranked them in my head. And I waited for the world to agree.\n\nThen a British TV show called Skins said it to my face. A middle-aged man looks at a teenager and says:\n\n\"I've seen plenty of kids like you. A little bit clever, hate the middle class, read a bit of Camus or Kafka —but no real substance. Just confused, messy flailing. Childish, with a pure, arrogant, powerless rage.\"\n\nI paused the video. He was describing me. And here's the part that stung: there are a dime a dozen teenagers just like me. Maybe not in my class. But in the world? A whole crowd. So what exactly made me special? I didn't know. I thought there were only two options: special, or nothing. Nobody told me there was an in- between.\n\nSo I decided he was wrong. I thought: fine, maybe those kids exist. But not me. I'll prove it. The first place I tried was eleventh grade. I signed up for a twelfth-grade English Literature class. I walked in believing I could compete with the seniors. I couldn't. The teacher didn't praise my essay. I saw the seniors writing paragraphs with clean structure and airtight logic. That night I sat alone at my desk, staring at the red comments on my screen, my face burning. I was swinging between \"I'm a genius\" and \"I'm a total fraud.\"\n\nAnd I didn't know there was an in-between.\n\nThat was the first crack. But cracks are easy to explain away. I told myself the class was a fluke—I was just competing with seniors. So I kept going. Until the thing I was actually proud of stopped working.\n\nI’d been a good writer since I was a kid. TOEFL speaking and writing? Easy. I loved stories. I loved scripts. I started studying film.\n\nThen I tried professional screenwriting. Inciting incidents. Character arcs. Subtext. How to show what's underneath without saying it. Writing—the one thing that made me feel safe—became a cage. My mind went blank.\n\nI had mistaken an easy early run for talent. I had never really learned how to build a story. I'd just been praised for the ones I happened to write. For the first time, I felt it: I am incredibly ordinary.And that's when I realized the problem wasn't the class, or the script. It was the story I'd been telling about myself. Which is exactly what I was afraid of in September. Because I'm not the grind-until-you-drop type.\n\nThen I saw that B+. And I broke. What if I don't get into my dream school? What if this proves I'm not good enough? I called my brother. He got into the number one program in the country for his major. He asked me what I was actually afraid of.\n\nI said: \"It's not about the school. I'm scared some authority figure is going to officially declare that I'm not bright enough. I'm scared of being outshined. I'm scared of just being another face in the crowd.\"\n\nThere was a pause. Then he said: \"A 1590 isn't enough. A 4.0 isn't enough. College doesn't define you. You are always unique, and you are always ordinary.”\n\nI hung up. I didn't feel better. I walked downstairs to the vending machine and bought a soda. The campus was dead quiet. I sat on the steps by the curb, listening to the hiss of the can opening. My shadow stretched out under the streetlight. And I just sat there. I didn't explain it to myself. I let it be quiet.\n\nHonest answer? I still don't know if I've stopped wanting to be special. Some days I catch myself ranking people again.\n\nBut I no longer need the world to confirm it. The relief wasn't becoming special. It was no longer needing to prove it.I still hear that Skins line sometimes. I don't pause anymore. Because I don't think he was passing a verdict.\n\nHe wasn’t passing a verdict. He was describing a type. And I turned it into a list. We all keep one. The people we're ahead of. The people we're behind. We carry it so long we forget we wrote it. A dime a dozen isn't a verdict. It's just a crowd. And a crowd doesn't get to sign your life.\n\nMaybe that's what growing up is. Not becoming the chosen one. Learning to put the pen down. Not because you've settled for ordinary. Because you finally have a way of looking at your own life that doesn't need anyone else to sign it.\n",
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z",
+      "copiedFromId": null,
+      "speakerId": "speaker-3"
+    },
+    {
+      "id": "draft-4",
+      "title": "4. Ethan Lu — Perfect or Ruined: Living in Between",
+      "content": "You send a friend a message about something you're excited about. You type a lot. You hit send.\n\nThen you wait.\n\nThe reply comes. One word: “OK.”\n\nYour mind starts filling in the blanks. They don't care. I said too much. Maybe we're not as close as I thought.\n\nAll they've said is “OK.” But in your head, you've already worked out what it means.\n\nThat was me. For years.\n\nI thought if I planned enough, nothing could go wrong. So I gave myself rules.\n\nI could never share an activity with someone I disliked. My grades had to hit a certain number. My friends had to be close enough that I could tell them everything.\n\nEach rule became a condition for being okay. And each condition gave something outside my control the power to ruin my day.\n\nI used to live in two places: perfect, or ruined.\n\nIf everything went according to plan, I was fine. If something went wrong, I couldn't cope.\n\nThat was the whole map. Two places. Nothing in between.\n\nOver time, I started letting go. Some rules were exhausting. Some just couldn't survive the life happening around me.\n\nEventually, I found something almost embarrassingly simple.\n\nI could let go—and still be okay.\n\nBut letting go isn't one decision. It's something you learn in small moments.\n\nHere's one.\n\nA friend gives a short reply to something I was excited about. My mind wants to question everything. Do they care? Are we close? Did I say something wrong?\n\nNow, I try to pause. What did I hope to hear? What did they actually say? What do I still not know?\n\nMaybe I wanted them to ask, “What happened next?” Maybe I wanted to feel that they were curious too.\n\nOnce I notice that, I have something I can explain when we talk again.\n\nA short reply might disappoint me. But it can't tell me everything about our friendship.\n\nAnd there's room for other things, too.\n\nAn afternoon can hold awkwardness and interest and irritation and enjoyment—all at once.\n\nI can feel uncomfortable around one person and still enjoy talking to the person next to them.\n\nWe can work together, finish the task, and go home.\n\nBefore, I let one uncomfortable feeling decide what the whole afternoon meant.\n\nNow, I try to give the afternoon a chance to unfold.\n\nLife has more possibilities than the two I prepared for.\n\nI'm also beginning to notice how quickly I try to explain things. Was this a success? Did they care? What does this prove about me?\n\nSometimes I've built the whole explanation before I've understood why I was hurt.\n\nI still have expectations. I'm just learning to notice when they start talking louder than the moment.\n\nAnd I don't need to understand everything before I take the next step.\n\nI used to want the whole route before I started. Now I pay attention to what each moment tells me.\n\nA comment shows me where I was unclear. Working with someone shows me a strength I forgot I had. A difficult feeling points to something I care about.\n\nSlowly, I understand more about what I can do and where my feelings come from. That helps me choose the next step.\n\nThis is why I keep coming back to autumn.\n\nI used to think life was summer or winter. I didn't know there was autumn.\n\nYou know that week when the air changes? Noon is warm, evening is cold. You can't name the day summer ended. But you feel it.\n\nThat's what “in between” means to me. It's a place with its own weather. Warmth and a chill can arrive on the same day.\n\nThere are mixed feelings, small changes, things I haven't noticed yet. I want to keep my eyes open long enough to see them.\n\nSo think of one person. Someone you've already decided you understand.\n\nKeep them in your head.\n\nWhen they surprise you—when they do something that doesn't fit your story—could you leave room for it?\n\nWhat might you discover beyond what you expected? What are you feeling before you explain it?\n\nNext time a friend replies with one word, before you write the rest of the conversation in your head—pause.\n\nAsk yourself: what do I still not know?\n\nI'm still learning to live this way.\n\nWhen the evening air turns cool, I want to feel it, put on my jacket, and keep walking.\n\nThank you.\n",
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z",
+      "copiedFromId": null,
+      "speakerId": "speaker-4"
+    },
+    {
+      "id": "draft-5",
+      "title": "5. Jeffery Huang — Where Should I Cast Next?",
+      "content": "One winter afternoon, I sat by a lake, watching a float that hadn’t moved for nearly an hour. Should I keep waiting, or try another spot? A few years earlier, when I was falling behind at school, changing my approach hadn’t felt like an option. I thought I had to keep pushing the same way—or give up. I couldn’t see anything in between.\n\nFor years, I was a straight-A student. Work hard, get good grades. That was how school worked for me.\n\nThen COVID-19 brought us online classes in 2022. Tencent Meeting ran in the background while Minecraft filled my screen. I could spend hours building castles with friends, but somehow, one lesson felt too long. When we returned to school, I had a lot to catch up on.\n\nI knew I’d helped create the problem. I wanted to fix it. But the class kept moving while I was still struggling with the basics.\n\nOne night, a geometry assignment asked me to prove two triangles congruent. I scanned it with Zuoyebang, an app that shows you the solution. Seconds later, there it was, so convenient—except I didn’t even understand two abbreviations in the answer: SAS and HL.\n\nI read the proof again. Still nothing. So I copied it, planning to ask my teacher the next day. After another late night, of course, I fell asleep in class instead. The question never got asked.\n\nThe gaps kept growing, like a snowball rolling downhill. I stayed up trying to catch up, then was too tired to follow the next lesson. More effort, less sleep, more to catch up on.\n\nEventually, I handed in a blank exam paper. I felt, strangely, relieved. If I stopped trying, maybe I could stop being disappointed. But I still cared about my grades. I just couldn’t see a way forward.\n\nLater, I transferred to Shanghai. I knew very little about international schools. Honestly, I just hoped I could coast for a while right by the campus, somewhere I wouldn’t feel like a failure every day.\n\nAround that time, I started spending time fishing. Out by the water, I could think about where the fish might be, instead of how far behind I was.\n\nWhich brings me back to that winter afternoon. An hour of waiting hadn’t helped. The water was cold. Perhaps the fish were sheltering near underwater structures. I couldn’t see them, but I could try somewhere closer to cover. So I moved and cast again. A few minutes later, the float dipped.\n\nSometimes, though, I try different spots and bait all day and still catch nothing. It’s disappointing. But on the way home, I can usually think of something to try next time.\n\nWith school, that was harder. Good grades had been part of who I was for years. A problem I couldn’t solve seemed to say, “You’re not that student anymore.” I’d get so caught up in what it meant about me that I couldn’t focus on what I didn’t understand.\n\nAn empty fishing trip didn’t make me question who I was. I could ask: Was it the spot? The bait? The weather? I didn’t always know, but those questions gave me somewhere to start.\n\nHere, I had more time to work through the basics and classmates I could turn to. Gradually, I began asking those practical questions at my desk too.\n\nRecently, a 6x appeared in my calculus worksheet answer, and I couldn’t see why. Instead of copying it, I asked an AI chatbot where it came from. The explanation still confused me, so I asked for a simpler example. Then the missing step made sense. AI is a remarkable invention, isn't it?\n\nThat small change gave me a way forward. And I think it matters beyond school. When you care about something and your effort isn’t paying off, it’s easy to take that personally. I still do sometimes. But now, I try to pause and ask three questions: What am I actually stuck on? What could I try differently? What support do I need?\n\nThe answer might be to try another approach, give myself more time, or ask someone for help. I don’t have to figure everything out at once. I just need a next step I can actually take.\n\nI can see that space in between now. I can accept that the outcome is uncertain and still choose what to do next. I can be disappointed and still leave room to try again.\n\nI can’t make a fish bite. But I can watch the water, reconsider the spot, and decide where to cast. When the familiar approach stops working, that’s the question I want to carry with me: Where should I cast next?\n\nThank you.\n",
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z",
+      "copiedFromId": null,
+      "speakerId": "speaker-5"
+    },
+    {
+      "id": "draft-6",
+      "title": "6. 吴星瑶 — 我们之间",
+      "content": "十一年级的时候，我从苏州转到了我们学校。在新的环境里，我做了一个决定：以最快的速度，找到一个和自己背景相似的人做朋友。即使我当时就知道，我们的性格其实不太合得来，但至少，我们已经对彼此有了一些了解和熟悉。比起重新认识一个完全陌生的人，这样好像安全得多。\n\n后来我才发现，这不是转学才有的习惯。其实，我一直是一个很难对周围环境产生信任的人。为了让自己感到安全，我好像总是很快就会把身边的人分成「自己人」和「其他人」，然后告诉自己，其他人的事情和我没有关系。\n\n有一次我去逛商场，发现一个三四岁的小朋友在地上绊倒了。那天是周日，商场里到处都是人，但是周围没有一个人走过去扶他一下，或者关心一下他的爸爸妈妈去了哪里。好像没有人理他，直到一个正在拖地的保洁阿姨把他拎到了旁边，因为那个小朋友挡着她拖地的地方了。\n\n我也没有去扶他。我给自己的借口是，这个小朋友和我也没什么关系。其实我知道，或许我应该去扶一下他，只是我太害怕了。我害怕的并不是这个小朋友，也不是陌生人本身，而是和陌生人产生了互动之后，那些我无法预判的事情。\n\n如果我走过去扶了他，接下来会发生什么？周围的人会怎么看我？我又应该说些什么？我不知道怎么应对这些问题。最简单的办法就是不参与。只要我告诉自己这不是我的事情，我就不需要承担任何不确定性。\n\n这样的恐惧一直持续到了高中，直到后来，我加入了 HalloWorld，一个学生自发组织的公益团队，我们每年都会去乡村做实践。\n\n第一次和大家下乡的时候，我准备好了调研问题，手里拿着打印好的问卷，心里却完全没底。这一次，我没有办法再把自己放在一个旁观者的位置上。我们来到这里，就是为了和当地的村民交流，了解他们的生活。\n\n在坐进村民家里的那一刻，我心想：完了，我必须要和陌生人产生一些关系了。村里的大伯拿着热水壶，给我们每个人用纸杯倒满了烧开的热水，然后和我们一起坐到了炕上。所有人都在等我提问，问出那些我提前准备好的问题。\n\n其实那天，我没好意思开口，是我的队友把话茬接过去了。当时我嗓子眼的那口气一下子就送下来了，但我感觉我的脸还在发烫，额头也隐隐的有点痛。接下来大家聊了些什么，我几乎一句也没听进去。让这一切快点结束吧，我在心里默念。\n\n但等我从人家家里走出来，稍微平静下来之后，我会注意到，虽然我在刚才的交流里很不知所措，村民们一直都在很用心地照顾我们的感受。有一户人家还会从家里拿出那种擦得特别特别干净的塑料板凳，招呼我们到院子里坐，怕我们嫌脏，还会拿纸巾在凳子上再多擦几次。无论我们是不是有点语无伦次，或者问的问题有些词不达意，甚至不太接地气，他们也会第一时间给我们倒热水，再塞一把瓜子。\n\n那次下乡结束之后，还有队友告诉我，他们去买水果的时候，水果店的爷爷奶奶知道我们是从上海过来的，还会多送我们一点水果，说欢迎我们再来贵州玩。这个细节我完全不记得了，即使我当时也在那家水果店里。\n\n好像那时候的我，总是在担心自己该怎么和陌生人打交道，又该如何回应他们，却没有注意到，其实大家已经在用自己的方式表达善意了。\n\n后来，我还是一次又一次地跟着 HalloWorld 回到了贵州。今年国庆，我们去了甲化村，一个水族村寨。这已经是我第四次来到这里了。村子其实没有发生太大的变化，但这一次，我注意到了很多过去我忽视的细节。同样的地方、同样的人，慢慢有了不一样的样子。\n\n甲化村只有一家民宿，所以我们几乎每次下乡都会安排大家住在这里。民宿由一位当地的阿姨看管和打扫，每天也会来给我们做早饭和晚饭。\n\n头几次下乡的时候，我会觉得，她只是一个帮我们收拾房间、做饭的人而已。在我的世界里，阿姨的角色稳定且单一。我知道她什么时候会出现，知道她会做什么，但我不知道除了这些事情之外，她还有怎样的生活。\n\n刚刚住下的时候，阿姨也会小心翼翼地打量我们这群从外面来的年轻人。焖好饭、烧好了菜，就匆匆离开。但是慢慢地，她烧完饭之后也愿意多留一会儿，端着碗筷坐在大厅门口的台阶上。后来也会拉个小凳子，和我们坐在一起。换做是之前，我吃完饭就一个人溜回房间了，但是这次我没有走。\n\n阿姨会担心我们吃不饱，饭总是会往多了烧，多到我们每顿都吃不完。她每次都会和我们唠叨，现在的年轻人怎么老是不好好吃饭。\n\n一顿顿饭吃下来，我慢慢发现，其实我们都是有点怕对方的。但是害怕那股劲儿过了之后，更多是好奇与困惑。每天吃完饭，阿姨都会坐下来绣马尾绣。这是一种用马尾毛做的刺绣，在甲化村已经传承了很久很久，不同的纹样也有各自的寓意。看着阿姨每天忙完那么多事情，还会抽出时间给孩子绣衣服，我也会有一些疑问：衣服为什么不直接买现成呢？而且，阿姨自己好像也不太了解这些纹样背后的故事。既然如此，她为什么还有花时间做这件事情呢？\n\n而阿姨想知道的可能是，为什么当村子里的年轻人都在想怎么往外闯的时候，一群大城市的年轻人却年年都会回到她的家乡附近。他们来这里，对自己又有什么好处呢？\n\n发现我好像对马尾绣感兴趣之后，阿姨会有点不好意思地讲，自己学马尾绣的时间也没有多久，也只能在打扫民宿的空隙缝缝补补几针，但集市上总在上新的花纹，每每还没绣完，款式就过时了。买花纹就是因为花纹好看。她还会在抖音上翻给我看，告诉我不同村寨的衣服有不同的花纹。她娘家的纹样，和她嫁过来的这个村寨就不一样。\n\n至于为什么坚持绣马尾绣，阿姨也没有给我一个明确的答案。只是天气好的时候，她就会搬一张小板凳，和邻居家的妈妈一起坐在家门口，一边聊天，一边慢慢地绣。或许绣马尾绣对她来说，不只是做出一件衣服，也不只是传承一种传统，而早已是她日常生活的一部分，是她和邻居们坐下来聊天、分享生活，一次又一次见面的理由。\n\n阿姨也有自己的小骄傲。在家里长辈说了算的年代，她会说，她和丈夫可是自由恋爱的。我发现我喜欢听她分享自己的生活，听她语气里的自豪，甚至听她唠叨我们每天米饭都不吃完。和她坐在民宿门口聊着天吹着风的时候，我们都知道，她不再只是那个每天来给我们做饭的阿姨，我们也不再只是住在民宿里的客人。\n\n在村子里，我们不只是外来的观察者，我们也是被观察的对象。最初，我们是来调研、记录、了解当地生活的学生。但相处久了，民宿的阿姨会愿意留下来陪我们聊天，村民们会担心我们晚上吃的好不好，奶奶们也会像招呼孙子孙女一样请我们到家里做客。我知道，对于他们来说，我们不再只是项目里偶尔来访的学生了。我们也是他们生活的一部分，一起吃饭、聊天，也是会被记住、被期待着可以再见一面的人。\n\n所以，当我们再次站在一个陌生环境的门口时，或许也可以试着先迈出一步。认识一个人，不意味着我们一定要有相似的经历，也不意味着我们一开始就知道该说些什么。我们还是会紧张，会不知所措，会有接不上话的时候。但我不再觉得，每一次和陌生人打交道，都意味着要面对一个无法预测的风险。\n\n刚开始靠近彼此的时候，我们可能都会有些忐忑，但也都期待着被理解、被回应。当我不再总想着避开一个陌生的环境，我发现，它没有我想象的那么糟糕。我会遇见一些很好的人，听到一些原本不会知道的故事，也和那些曾与我毫无关系的人产生真实的联系。\n\n因为，那个你以为和你没关系的人，其实有一个你从未听过的故事；那个你以为很冷漠的环境，其实也一直在用自己的方式表达善意。而你也会发现，原来自己比想象中更愿意走近别人。\n\n谢谢。\n",
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z",
+      "copiedFromId": null,
+      "speakerId": "speaker-6"
+    },
+    {
+      "id": "draft-7",
+      "title": "7. 尹琼 — 接纳不确定，做自己的答案",
+      "content": "我先问一个问题，你们不用回答，举手就行。\n\n被大人问过“你以后想做什么”的，举个手。\n\n我被问过两次。第一次十八岁，在填志愿那天。第二次四十岁，在徐汇西岸的一家咖啡厅——那一次不是问，是通知。\n\n先说清楚：我不是来教你们怎么规划的。我是来讲我搞砸的那一次的。\n\n先说十八岁。\n\n我从小成绩就不好，上的大学不是 985，也不是 211。\n\n我们那会儿，专业基本不是自己选的。我爸妈替我选了药学，进的是大健康行业——这个行业他们没选错。\n\n你有没有坐在一门课里，如坐针毡，但这门课成绩还不差？\n\n我的生物和化学就是这样，成绩都挺好的，但我知道，我怕待在实验室里，每次实验都是如坐针毡。\n\n那四年，我做的全是老师眼里“乱七八糟”的事。\n\n外联部拉赞助，让我们学院第一次办活动不用拨款，外联的人还有提成。\n\n挨家挨户敲门卖牙膏，整栋女生宿舍，一间一间扫过去。\n\n想上彩妆课又舍不得学费，我就把老师请到学校里开课，我当主办方，免费上。\n\n我没想过“我热爱什么”。我只是看见想做的事，就马上去做。\n\n这些事，跟我的专业课一点关系都没有。\n\n但老师记住了我——那个爱折腾、爱往外跑的学生。\n\n大四，同学都在准备去药厂做研发。辉瑞来学校招人，老师直接把我推了过去。\n\n毕业前半年我就上班了，没走春秋招，也没投过一份简历。\n\n面试那天，题目是实战：当场卖一支笔。\n\n（举起笔）我笑了。卖牙膏，我敲过一整栋楼的宿舍门。\n\n那一年，我们学校进外企的只有三个人，另外两个是学生会主席。\n\n别人说那是时代红利。可红利不是每个人都接得住。我接得住，是因为我在宿舍楼里练过。\n\n所以十八岁那年我就学会了：路不是选出来的，路是走出来的。\n\n然后是四十岁。\n\n今年 5 月 18 号，我以为已经规划好的那个终点，被清零了。\n\n那天，公司创始人从伦敦飞到上海，九千多公里，落地就约我在徐汇西岸的一家咖啡厅。他坐下来，告诉我一件事：我一手从零搭起来的中国团队，六个月后要彻底撤出中国大陆。\n\n我懵了。我看着他嘴巴在动，后面他还说了很多，我一句都没听进去。大概过了两分钟我才反应过来——他说的那件事，已经发生完了。\n\n十年。从选第一间办公室，到招第一个人，到签下第一个国内客户，再到把团队扩到两层楼、几十号人。十年从零到一，做到中国区负责人。我把这个团队、这个位置，当成我职业生涯的终点。\n\n可它在一杯咖啡的时间里，清零了。\n\n（停两秒，不说话）\n\n那一刻我彻底卡住了。来时的路结束了，前面的路看不见。\n\n这半年，我第一次知道什么叫度日如年：不确定会把时间拉得很长，一天像一年。\n\n也是这半年，我第一次真正想明白一件事——\n\n人生里所有的高度，都是临时的。荣誉会褪色，赛道会更换；结果会被改写，计划会被推翻。\n\n能定义你的，从来不是你最后拿到了什么头衔，而是你一路怎么走过来的——摔在哪、站起来几次、又选择了谁。\n\n说到这儿，我得跟你们说一句可能有点冒犯的话：你们现在的头衔，是分数和录取通知书。我的头衔，是职位。我们可能犯了同一个错——把一张纸，当成了自己。\n\n这半年我反复问自己：这十年是不是白干了。后来我发现，清零的是头衔，不是经历。那十年里的每一个项目、每一次跟人把一件事做成、每一个我以为过不去的坎，都留在我身上了。公司可以撤，头衔可以没有，这些东西谁也拿不走。\n\n所以我不是从零开始。我是带着十年，重新选一次路。\n\n于是这半年，我没有先去找“下一份工作”，我先去找“下一段人生”。\n\n我跟朋友做创业项目，做一个我自己想做的青少年演讲营，做女性公益，也把自己推上台——播客、公众号、TEDx。\n\n六个月，一边还在上班，一边把想干的事快速干了一遍。\n\n半年下来，我没有看清所有方向，很多事只是浅尝辄止。但我摸清了自己的边界。\n\n靠近创业者，我承认我没有极致的冒险基因，高度的不确定会直接吃掉我的发挥。\n\n尝试内容创作，我发现我不想靠追热点活着。我的分享欲很纯粹：只要有一个人听了觉得有用，就够了。\n\n做女性公益，我是真心想让更多人看到不同的人生故事；但我也没那么伟大，五斗米还是要折腰的。\n\n兜兜转转一大圈，我还是决定，明年 1 月回职场。\n\n从结果看，我好像绕了一圈，回到原地，什么都没变。\n\n只有我自己知道，我完全不是原来的我了。半年前，我只能说我想做什么；现在，我能说我不做什么。\n\n很多探索，看起来没有结果，看起来回到原地，看起来是白折腾。\n\n但从来没有一次探索是白费的。\n\n没有纠结过的选择，总觉得是被迫的；试过、错过之后定下来的选择，才是笃定的。哪怕最后选的路，看起来和别人的一样普通——你走过的 In-Between，会让你走得更稳。\n\n人生最可贵的，不是一次选对。是你看过所有可能，依然笃定脚下这条路。\n\n最后，说回你们。\n\n我们每个人，都卡在自己的 In-Between 里。\n\n卡在少年和成年中间；卡在热爱和现实中间；卡在期待和自我中间。\n\n我们总想跳过这些拉扯、纠结、混乱，直接拿到一个清晰的答案。\n\n可那些悬而未决的、那些弯弯绕绕的、那些反复试探的——\n\n恰恰是你长出眼界、勇气、自知和笃定的地方。\n\n它们不是浪费。\n\n那是你独一无二、无法复制的人生。\n\n最后我想说，我不是让你们别规划。申请要交，考试要考。我想说的是——别把那张纸，当成你这个人。\n\n如果你今天只带走一件事：下次有人问你“以后想做什么”，你可以说——我还在试。\n\n谢谢大家。\n",
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z",
+      "copiedFromId": null,
+      "speakerId": "speaker-7"
+    },
+    {
+      "id": "draft-8",
+      "title": "8. 龙承凤 — 在快与慢之间",
+      "content": "【第一页｜开场】\n\n大家好。\n\n你想要在极致的速度里冲向终点，站上最高领奖台，被掌声包围吗？你想要步履不停、一路向上，永远追赶那个唯一的目标吗？本来这些都是我曾经追寻的、以为的完美剧本。\n\n你们觉得呢？什么样的人生，才算好的人生？\n\n我挺感激宏润博源的。它给了我一片足够自由的土壤，让我可以在快与慢之间，肆意生长。这对曾经的我格外重要。\n\n作为体育老师，让我看见你们对运动纯粹的热爱；作为班主任，我和我们班一起长大，慢慢变得松弛。更有幸运的是我在这里找到自己的热爱，开设了木工课，拥有周三下午这份不必追赶时间的慢时光。\n\n在这里，我慢慢遇见自己，学着在快慢之间感受世界。\n\n【第二页｜木头】\n\n运动员时期，我的时间，是以分钟划分的。\n\n可当我俯身玩木头的时候，时间便不再以分钟计算。\n\n木屑缓缓落下来，木香慢慢透出来，外界急忙的速度一下子离我远去，时间，就这么慢了下来。\n\n每一块木头，都有自己的硬度、纹理。我不会急于求成把它快速雕成我想象中的模样。有时候明明画好了线稿，雕刻到一半，可能刀就顺着木头天然的纹理临时就变换了样子。\n\n要说遗憾吗？一点也不。因为最终诞生的成品，就是它最好的样子。\n\n后来我常常想：玩儿木头尚且如此，那我们呢？\n\n我们是不是太习惯活在“快”里面，总想快速拿到结果，急着把生活雕成“应该有的样子”，却忘了慢下来问问自己，它本来想长成什么样。\n\n【第三页｜光影】\n\n你有多久，没有听见过鸟叫了？又有多久，没有好好看看清晨与日暮？\n\n这些温柔的风景，从来不曾缺席我们的生活，始终静静环绕在我们身边。可从前的我，一直活在极致的快节奏里，只顾奋力追赶，从来没有下过脚步，去感知、去遇见。\n\n从前的人生，只有冲刺、超越、升国旗。我习惯了紧绷、习惯了追赶，久而久之，看不见天色流转，也听不见自然的低语，错过了太多生活的瞬间。\n\n直到去年，我才开始抬头、开始看见、开始记录生活。\n\n去年年底，朋友分享给我一段博主的摄影集锦，我开玩笑的说，这我也可以整一个呀。可就是这一句无心之言，让我开始翻开自己的相册。于是就有了这些，\n\n一张张照片把我拉回到当下，我心里居然有些动容。原来匆匆的时光里，我留下了这么多美好的瞬间。\n\n只是曾经的我，走得太快、绷得太紧，错过了这些听见与看见。\n\n【第四页｜那道难关】\n\n大家可能想象不到：今天能站在这里从容说话的我，曾经很难适应在人群里的节奏。\n\n每当在熙攘的人流里，身边所有人都行色匆匆，裹挟在城市持续向前的快节奏里，我会不受控制地心慌、颤抖，感觉自己随时都要被人流撞翻了。及其简单的日常，变成了一道需要鼓足勇气，才能跨越的“难关”。\n\n这道难关，是快与慢的节奏错位带来的。故事，要从几年前的一个决定说起。\n\n【第五页｜离开国家队】\n\n我是主动决定离开国家队的。\n\n国家队的节奏是极致的标准化和高时速。每一天的训练、作息、目标都清晰明确，永远向着成绩冲刺。在很多人眼里，这么明确且唯一的目标是多么好的机会、多么好的平台，为什么要放弃这条速通呢？\n\n身边的好多人都问过我，但当时的我，其实也不知道为什么。现在回头看，也许答案就清晰了：那种永远冲刺、不能停下的快，不是我想要的人生。\n\n可是，“你想要什么”这个问题，只有先跳出那条高速轨道，才有机会慢慢找到答案吧。\n\n只是脱下国家队服的那一刻，从熟悉的快里抽离出来，我才发现，适应快慢的转换，远比我想象的艰难。\n\n【第六页｜戒断】\n\n在队里的那些年，日子是闭环的、高速的。又叠加疫情封闭训练，整支队伍像一座和外界隔绝的孤岛。岛上的节奏稳定、目标单一，一切都被安排得清清楚楚，我长久适应了这种被规划好的快。\n\n当我突然脱离这条熟悉的快车道，强烈的“戒断反应”就扑面而来：站在人群里，大家都步履匆匆，我却失去了自己的节奏。属于赛场的光环、价值感，都随着那段高速时光一同消逝，而自己新的价值，还不知道要去哪里找。\n\n那段快慢脱节的日子，像一段漫长的断层。那个阶段的记忆，好像被我全部抹去，仿佛没有发生过。\n\n【第七页｜答案】\n\n讲到这里，我们再回到开场那个问题：什么样的人生，才算好的人生？\n\n我的答案，也许藏在玩木头，慢慢打磨的时光里，藏在晨昏流转的光影里，藏在这一路快与慢的经历里。快，可以帮我们奔赴目标；慢，才能让我们看见本心。\n\n离开那条被安排好的竞速赛道，我一度失去很多；但也正是借着这段慢下来的时光，我才第一次真正地“看见”——听见鸟叫，看见日暮，看见被运动滋养着的你们，也终于看清我自己。\n\n好的人生，从来都不是一直狂奔，也不是一味停滞。\n\n结束语1：愿我们都可以在漫漫时光里，慢慢发光！\n\n结束语2：最近常听到一首歌，很适合放在今天的结束——\n\n你明白了胜利，不是人生必须 人生最可怕是对失败的恐惧，\n\n你不会怀疑自己，已经够好的自己 永远可以自由地放弃\n",
+      "createdAt": "2026-12-03T01:31:07.435Z",
+      "updatedAt": "2026-12-03T01:31:07.435Z",
+      "copiedFromId": null,
+      "speakerId": "speaker-8"
+    }
+  ]
+}
