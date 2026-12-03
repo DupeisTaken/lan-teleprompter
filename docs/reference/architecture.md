@@ -7,20 +7,23 @@ local network.
 
 ## Repository map
 
-| Path                     | Responsibility                                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `src/shared/protocol.ts` | Zod schemas and TypeScript types for drafts, display settings, playback state, WS/REST I/O                   |
-| `src/shared/playback.ts` | Deterministic progress interpolation, anchor rebasing, play/pause/manual/seek transitions                    |
-| `src/shared/pace.ts`     | Word-length, syllable, script (Latin/CJK/RTL/Indic), number, and pause-aware pace analysis (`analyzeSpeech`) |
-| `src/shared/defaults.ts` | Default display settings, default playback state, calibration passages, starter drafts                       |
-| `src/server/index.ts`    | Process entrypoint (`PORT`, `HOST`, `DATA_FILE`), startup banner, `SIGINT`/`SIGTERM` cleanup                 |
-| `src/server/app.ts`      | Express app, REST endpoints (`/api/*`), static SPA serving (`dist/client`), WS upgrade hook                  |
-| `src/server/ws.ts`       | `TeleprompterHub`: client registry, validated message dispatch, snapshot broadcasting                        |
-| `src/server/store.ts`    | `TeleprompterStore`: serialized atomic JSON persistence (`studio-state.json`)                                |
-| `src/server/network.ts`  | Non-internal IPv4 LAN interface discovery (private RFC 1918 ranges sorted first)                             |
-| `src/client/`            | React 19 + Tailwind CSS v4 Studio (`/`) and Fullscreen Display (`/display`) UI and hooks                     |
-| `tests/`                 | Vitest unit (`shared/`), store & HTTP+WS integration (`server/`), and RTL UI (`client/`) tests               |
-| `scripts/`               | Zero-dependency CI helpers (`check-docs.mjs`, `smoke-server.mjs`)                                            |
+| Path                     | Responsibility                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `src/shared/protocol.ts` | Zod schemas and TypeScript types for drafts, display settings, playback state, WS/REST I/O                    |
+| `src/shared/playback.ts` | Deterministic progress interpolation, anchor rebasing, play/pause/manual/seek transitions                     |
+| `src/shared/pace.ts`     | Word-length, syllable, script (Latin/CJK/RTL/Indic), number, and pause-aware pace analysis (`analyzeSpeech`)  |
+| `src/shared/defaults.ts` | Default display settings, default playback state, calibration passages, starter drafts                        |
+| `src/server/index.ts`    | CLI & standalone process entrypoint (`--port`, `--host`, `--data`, `--no-open`), port fallback, banner        |
+| `src/server/cli.ts`      | Argument parsing (`node:util` `parseArgs`), OS user-data directory resolution, version/help formatting        |
+| `src/server/assets.ts`   | Package-relative `dist/client` lookup and Node.js SEA embedded client asset loader                            |
+| `src/server/browser.ts`  | Cross-platform default browser launcher (`cmd /c start`, `open`, `xdg-open`)                                  |
+| `src/server/app.ts`      | Express app, REST endpoints (`/api/*`), static/embedded SPA serving, WS upgrade hook                          |
+| `src/server/ws.ts`       | `TeleprompterHub`: client registry, validated message dispatch, snapshot broadcasting                         |
+| `src/server/store.ts`    | `TeleprompterStore`: serialized atomic JSON persistence (`studio-state.json`)                                 |
+| `src/server/network.ts`  | Non-internal IPv4 LAN interface discovery (private RFC 1918 ranges sorted first)                              |
+| `src/client/`            | React 19 + Tailwind CSS v4 Studio (`/`) and Fullscreen Display (`/display`) UI and hooks                      |
+| `tests/`                 | Vitest unit (`shared/`), store, CLI, asset & HTTP+WS integration (`server/`), and RTL UI (`client/`) tests    |
+| `scripts/`               | CI & packaging helpers (`check-docs.mjs`, `smoke-server.mjs`, `build-standalone.mjs`, `smoke-standalone.mjs`) |
 
 ## Deterministic playback and LAN sync
 
@@ -110,9 +113,12 @@ delete).
 | `DELETE` | `/api/drafts/:id`        | Deletes a draft; creates `Untitled Speech` if removing the final draft                                          |
 | `POST`   | `/api/drafts/:id/select` | Selects a draft (`{ resetScroll?: boolean }`, default `true`)                                                   |
 
-In production (when `dist/client/index.html` exists), Express serves static
-assets from `dist/client/` and falls back non-`/api/*`, non-`/ws` `GET` routes
-(including `/` and `/display`) to `dist/client/index.html`.
+In production, `createTeleprompterServer()` serves the Studio SPA and assets
+either directly from embedded Node.js Single Executable Application (`node:sea`)
+assets (when running as a standalone binary) or from `dist/client/` resolved
+relative to the installed server module (so global/`npx` installs work from any
+working directory), falling back non-`/api/*`, non-`/ws` `GET` routes (including
+`/` and `/display`) to `index.html`.
 
 ## Pace calculation and word-length modeling
 

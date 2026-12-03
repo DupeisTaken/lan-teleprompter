@@ -1,16 +1,46 @@
 {
   "name": "lan-teleprompter",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "Real-time LAN-controlled teleprompter with live preview, draft management, and speaker pace read testing",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DupeisTaken/lan-teleprompter.git"
+  },
+  "homepage": "https://github.com/DupeisTaken/lan-teleprompter#readme",
+  "bugs": {
+    "url": "https://github.com/DupeisTaken/lan-teleprompter/issues"
+  },
+  "keywords": [
+    "teleprompter",
+    "autocue",
+    "lan",
+    "studio",
+    "websocket",
+    "presenter"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "lan-teleprompter": "./dist/server/server/index.js"
+  },
+  "files": [
+    "dist/client",
+    "dist/server",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "dev": "concurrently -k -n server,client -c cyan,magenta \"npm run dev:server\" \"npm run dev:client\"",
-    "dev:server": "tsx watch src/server/index.ts",
+    "dev:server": "tsx watch src/server/index.ts --no-open",
     "dev:client": "vite --host",
     "build": "npm run build:client && npm run build:server",
     "build:client": "vite build",
     "build:server": "tsc -p tsconfig.server.json",
+    "build:standalone": "node scripts/build-standalone.mjs",
+    "prepack": "npm run build",
     "start": "node dist/server/server/index.js",
     "preview": "npm run build && npm run start",
     "lint": "eslint .",
@@ -19,6 +49,7 @@
     "check": "eslint . --max-warnings=0 && npm run typecheck",
     "docs:check": "node scripts/check-docs.mjs",
     "smoke": "node scripts/smoke-server.mjs",
+    "smoke:standalone": "node scripts/smoke-standalone.mjs",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,css,json,md,html}\"",
     "format:write": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,css,json,md,html}\"",
     "test": "vitest run",
@@ -52,11 +83,13 @@
     "@types/ws": "^8.18.1",
     "@vitejs/plugin-react": "^4.5.0",
     "concurrently": "^9.1.2",
+    "esbuild": "^0.28.2",
     "eslint": "^9.27.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
     "globals": "^16.1.0",
     "jsdom": "^26.1.0",
+    "postject": "^1.0.0-alpha.6",
     "prettier": "^3.5.3",
     "prettier-plugin-tailwindcss": "^0.6.11",
     "tailwindcss": "^4.1.7",

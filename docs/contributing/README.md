@@ -47,19 +47,21 @@ npm run dev
 
 Useful scripts from `package.json`:
 
-| Script                 | Purpose                                                                 |
-| ---------------------- | ----------------------------------------------------------------------- |
-| `npm run dev`          | Run Express/WS server (`:3000`) and Vite client (`:5173`) together      |
-| `npm run build`        | Build Vite client (`dist/client`) and TypeScript server (`dist/server`) |
-| `npm start`            | Run the built production server (`dist/server/server/index.js`)         |
-| `npm run preview`      | Run `npm run build` followed by `npm start`                             |
-| `npm run smoke`        | Boot the built production server on port `0` and verify key routes      |
-| `npm run format:check` | Verify Prettier formatting across source, scripts, JSON, and Markdown   |
-| `npm run format:write` | Auto-format repository files with Prettier                              |
-| `npm run check`        | Run `eslint . --max-warnings=0` and client + server `typecheck`         |
-| `npm run docs:check`   | Check Markdown links, heading anchors, templates, and npm scripts       |
-| `npm test`             | Run all Vitest unit, store, integration, and React UI tests once        |
-| `npm run test:watch`   | Run Vitest in interactive watch mode                                    |
+| Script                     | Purpose                                                                     |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `npm run dev`              | Run Express/WS server (`:3000`) and Vite client (`:5173`) together          |
+| `npm run build`            | Build Vite client (`dist/client`) and TypeScript server (`dist/server`)     |
+| `npm run build:standalone` | Build a single-file Node.js SEA executable for the host OS/architecture     |
+| `npm start`                | Run the built production server (`dist/server/server/index.js`)             |
+| `npm run preview`          | Run `npm run build` followed by `npm start`                                 |
+| `npm run smoke`            | Boot the built production server on port `0` and verify key routes          |
+| `npm run smoke:standalone` | Boot the standalone executable outside the repo and verify embedded serving |
+| `npm run format:check`     | Verify Prettier formatting across source, scripts, JSON, and Markdown       |
+| `npm run format:write`     | Auto-format repository files with Prettier                                  |
+| `npm run check`            | Run `eslint . --max-warnings=0` and client + server `typecheck`             |
+| `npm run docs:check`       | Check Markdown links, heading anchors, templates, and npm scripts           |
+| `npm test`                 | Run all Vitest unit, store, integration, and React UI tests once            |
+| `npm run test:watch`       | Run Vitest in interactive watch mode                                        |
 
 ## Find the right guidance
 

@@ -47,6 +47,15 @@ Automatically applies one `code:` label (`code:XS`–`code:XXL`) and, when
 documentation files change, one `docs:` label (`docs:S`–`docs:XXL`). See
 [pull request size labels](pull-requests.md#pull-request-size-labels).
 
+### Release ([`.github/workflows/release.yml`](../../.github/workflows/release.yml))
+
+Triggers on version tag pushes (`v*`) or manually via `workflow_dispatch`.
+Re-runs `checks` and `tests`, builds and smoke-tests single-file Node.js SEA
+standalone executables across Windows (`x64`), macOS (`arm64` and `x64`), and
+Linux (`x64` and `arm64`), packs and smoke-tests the npm CLI tarball, publishes
+all archives plus `SHA256SUMS.txt` to GitHub Releases on `v*` tags, and
+optionally publishes to npm when `NPM_TOKEN` is configured.
+
 ## Branch protection (`Protect main`)
 
 The `main` branch of `DupeisTaken/lan-teleprompter` is protected by an active

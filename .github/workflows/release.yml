@@ -1,0 +1,190 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Check formatting, lint, typecheck, and docs
+        run: |
+          npm run format:check
+          npm run check
+          npm run docs:check
+      - name: Run unit, integration, and UI tests
+        run: npm test
+
+  build-standalone:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win32-x64
+            binary: lan-teleprompter-win32-x64.exe
+            archive_ext: zip
+          - os: macos-15
+            target: darwin-arm64
+            binary: lan-teleprompter-darwin-arm64
+            archive_ext: tar.gz
+          - os: macos-15-intel
+            target: darwin-x64
+            binary: lan-teleprompter-darwin-x64
+            archive_ext: tar.gz
+          - os: ubuntu-latest
+            target: linux-x64
+            binary: lan-teleprompter-linux-x64
+            archive_ext: tar.gz
+          - os: ubuntu-24.04-arm
+            target: linux-arm64
+            binary: lan-teleprompter-linux-arm64
+            archive_ext: tar.gz
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build standalone executable
+        run: npm run build:standalone
+      - name: Smoke-test standalone executable
+        run: npm run smoke:standalone
+      - name: Package Windows release archive
+        if: matrix.archive_ext == 'zip'
+        shell: pwsh
+        run: |
+          $stage = "dist/release/lan-teleprompter-${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "dist/standalone/${{ matrix.binary }}" "$stage/lan-teleprompter.exe"
+          Copy-Item "README.md", "LICENSE" $stage
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/release/lan-teleprompter-${{ matrix.target }}.zip" -Force
+      - name: Package POSIX release archive
+        if: matrix.archive_ext == 'tar.gz'
+        shell: bash
+        run: |
+          stage="dist/release/lan-teleprompter-${{ matrix.target }}"
+          mkdir -p "$stage"
+          cp "dist/standalone/${{ matrix.binary }}" "$stage/lan-teleprompter"
+          chmod +x "$stage/lan-teleprompter"
+          cp README.md LICENSE "$stage/"
+          tar -C dist/release -czf "dist/release/lan-teleprompter-${{ matrix.target }}.tar.gz" "lan-teleprompter-${{ matrix.target }}"
+      - name: Upload standalone archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone-${{ matrix.target }}
+          path: dist/release/lan-teleprompter-${{ matrix.target }}.${{ matrix.archive_ext }}
+          if-no-files-found: error
+
+  pack-npm:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Pack npm tarball
+        run: |
+          mkdir -p dist/npm
+          npm pack --pack-destination dist/npm
+      - name: Verify installed CLI tarball outside repo
+        shell: bash
+        run: |
+          set -euo pipefail
+          tarball="$(ls "$PWD"/dist/npm/*.tgz | head -n 1)"
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
+          npm --prefix "$workdir" install --no-audit --no-fund "$tarball"
+          "$workdir/node_modules/.bin/lan-teleprompter" --version
+          "$workdir/node_modules/.bin/lan-teleprompter" --help >/dev/null
+      - name: Upload npm tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-tarball
+          path: dist/npm/*.tgz
+          if-no-files-found: error
+
+  publish-release:
+    needs: [build-standalone, pack-npm]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate SHA-256 checksums
+        working-directory: release-assets
+        run: sha256sum *.zip *.tar.gz *.tgz > SHA256SUMS.txt
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" release-assets/* --clobber
+          else
+            gh release create "$TAG_NAME" release-assets/* \
+              --title "LAN Teleprompter Studio $TAG_NAME" \
+              --generate-notes
+          fi
+
+  publish-npm:
+    needs: [verify, pack-npm]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download npm tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: npm-tarball
+          path: dist/npm
+      - name: Publish to npm if NPM_TOKEN is configured
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "NPM_TOKEN secret is not configured; skipping npm publish."
+            exit 0
+          fi
+          npm config set //registry.npmjs.org/:_authToken "$NODE_AUTH_TOKEN"
+          npm publish dist/npm/*.tgz --access public
