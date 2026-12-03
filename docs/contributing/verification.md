@@ -44,7 +44,11 @@ branch ref.
 ### PR Size ([`.github/workflows/pr-size.yml`](../../.github/workflows/pr-size.yml))
 
 Automatically applies one `code:` label (`code:XS`–`code:XXL`) and, when
-documentation files change, one `docs:` label (`docs:S`–`docs:XXL`). See
+documentation files change, one `docs:` label (`docs:S`–`docs:XXL`). Because
+GitHub blocks `pull_request_target` by default on public repositories, this
+workflow relies on the repository's active Actions policy
+(`Allow pull_request_target for PR Size`, scoped only to
+`.github/workflows/pr-size.yml`). See
 [pull request size labels](pull-requests.md#pull-request-size-labels).
 
 ### Release ([`.github/workflows/release.yml`](../../.github/workflows/release.yml))
