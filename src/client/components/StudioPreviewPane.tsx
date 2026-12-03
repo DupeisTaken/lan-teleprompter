@@ -24,6 +24,9 @@ export function StudioPreviewPane({
   onManualSeek,
 }: StudioPreviewPaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const activeSpeaker =
+    snapshot.speakers.find((s) => s.id === snapshot.activeSpeakerId) ??
+    snapshot.speakers[0];
   const analysis = analyzeSpeech(snapshot.liveContent);
   const totalSeconds = estimateDurationSeconds(
     analysis.weightedWords,
@@ -82,6 +85,14 @@ export function StudioPreviewPane({
         </div>
 
         <div className="flex items-center gap-2.5 font-mono text-[11px] text-zinc-400 tabular-nums">
+          {activeSpeaker && (
+            <span className="hidden max-w-[140px] truncate font-sans text-zinc-300 md:inline">
+              {activeSpeaker.name}
+            </span>
+          )}
+          {activeSpeaker && (
+            <span className="hidden text-zinc-700 md:inline">|</span>
+          )}
           <span className="hidden sm:inline">
             {snapshot.playback.wordsPerMinute} WPM
           </span>

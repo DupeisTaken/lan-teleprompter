@@ -109,6 +109,10 @@ export function DisplayPage() {
     );
   }
 
+  const activeSpeaker =
+    snapshot.speakers.find((s) => s.id === snapshot.activeSpeakerId) ??
+    snapshot.speakers[0];
+
   const toggleFullscreen = () => {
     if (document.fullscreenElement) {
       void document.exitFullscreen();
@@ -157,6 +161,7 @@ export function DisplayPage() {
                 status === "connected" ? "bg-emerald-500" : "bg-amber-500"
               }`}
             />
+            {activeSpeaker ? `${activeSpeaker.name} · ` : ""}
             {snapshot.playback.wordsPerMinute} WPM
             {latencyMs !== null ? ` · ${latencyMs}ms` : ""}
           </span>

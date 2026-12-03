@@ -6,7 +6,10 @@ import { WebSocketServer } from "ws";
 import {
   CopyDraftInputSchema,
   CreateDraftInputSchema,
+  CreateSpeakerInputSchema,
+  StudioConfigImportSchema,
   UpdateDraftInputSchema,
+  UpdateSpeakerInputSchema,
 } from "../shared/protocol.js";
 import {
   loadEmbeddedSeaAssets,
@@ -116,7 +119,14 @@ export async function createTeleprompterServer(
       return;
     }
     if (updated.id === store.getActiveDraftId()) {
-      hub.syncActiveDraftFromStore({ resetScroll: false });
+      if (
+        parsed.data.title !== undefined ||
+        parsed.data.content !== undefined
+      ) {
+        hub.syncActiveDraftFromStore({ resetScroll: false });
+      } else {
+        hub.syncActiveSpeakerFromStore();
+      }
     } else {
       hub.broadcastSnapshot();
     }
@@ -169,6 +179,104 @@ export async function createTeleprompterServer(
     const resetScroll = req.body?.resetScroll !== false;
     hub.syncActiveDraftFromStore({ resetScroll });
     res.json({ draft: selected, snapshot: hub.getSnapshot() });
+  });
+
+  app.get("/api/speakers", (_req, res) => {
+    res.json({
+      activeSpeakerId: store.getActiveSpeakerId(),
+      speakers: store.listSpeakers(),
+    });
+  });
+
+  app.post("/api/speakers", async (req, res) => {
+    const parsed = CreateSpeakerInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid speaker payload",
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+    const speaker = await store.createSpeaker(parsed.data);
+    if (parsed.data.selectImmediately !== false) {
+      hub.syncActiveSpeakerFromStore();
+    } else {
+      hub.broadcastSnapshot();
+    }
+    res.status(201).json({ speaker, snapshot: hub.getSnapshot() });
+  });
+
+  app.patch("/api/speakers/:id", async (req, res) => {
+    const parsed = UpdateSpeakerInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid speaker update payload",
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+    const updated = await store.updateSpeaker(req.params.id, parsed.data);
+    if (!updated) {
+      res.status(404).json({ error: "Speaker not found" });
+      return;
+    }
+    if (updated.id === store.getActiveSpeakerId()) {
+      hub.syncActiveSpeakerFromStore();
+    } else {
+      hub.broadcastSnapshot();
+    }
+    res.json({ speaker: updated, snapshot: hub.getSnapshot() });
+  });
+
+  app.delete("/api/speakers/:id", async (req, res) => {
+    const wasActive = store.getActiveSpeakerId() === req.params.id;
+    const deleted = await store.deleteSpeaker(req.params.id);
+    if (!deleted) {
+      res.status(404).json({ error: "Speaker not found" });
+      return;
+    }
+    if (wasActive) {
+      hub.syncActiveSpeakerFromStore();
+    } else {
+      hub.broadcastSnapshot();
+    }
+    res.json({ ok: true, snapshot: hub.getSnapshot() });
+  });
+
+  app.post("/api/speakers/:id/select", async (req, res) => {
+    const selected = await store.selectSpeaker(req.params.id);
+    if (!selected) {
+      res.status(404).json({ error: "Speaker not found" });
+      return;
+    }
+    hub.syncActiveSpeakerFromStore();
+    res.json({ speaker: selected, snapshot: hub.getSnapshot() });
+  });
+
+  app.get("/api/config/export", (_req, res) => {
+    const exported = store.exportConfig();
+    const dateStamp = exported.exportedAt.slice(0, 10);
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="lan-teleprompter-config-${dateStamp}.json"`,
+    );
+    res.setHeader("Cache-Control", "no-store");
+    res.send(JSON.stringify(exported, null, 2));
+  });
+
+  app.post("/api/config/import", async (req, res) => {
+    const parsed = StudioConfigImportSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid configuration file",
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+    await store.importConfig(parsed.data);
+    hub.syncAllFromStore({ resetScroll: true });
+    res.json({ ok: true, snapshot: hub.getSnapshot() });
   });
 
   if (embeddedAssets && embeddedAssets.has("/index.html")) {

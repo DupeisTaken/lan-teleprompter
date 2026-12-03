@@ -2,10 +2,13 @@ import { z } from "zod";
 
 export const MIN_WPM = 40;
 export const MAX_WPM = 320;
+export const DEFAULT_WPM = 135;
 export const MIN_FONT_SIZE_PX = 24;
 export const MAX_FONT_SIZE_PX = 110;
 export const MIN_FADE_DEPTH_PCT = 0;
 export const MAX_FADE_DEPTH_PCT = 42;
+export const CONFIG_EXPORT_FORMAT = "lan-teleprompter-config" as const;
+export const CONFIG_SCHEMA_VERSION = 2 as const;
 
 export const DraftSchema = z.object({
   id: z.string().min(1),
@@ -14,6 +17,7 @@ export const DraftSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   copiedFromId: z.string().nullable().optional(),
+  speakerId: z.string().min(1).nullable().optional(),
 });
 
 export type Draft = z.infer<typeof DraftSchema>;
@@ -60,6 +64,17 @@ export const DisplaySettingsPatchSchema = DisplaySettingsSchema.partial();
 
 export type DisplaySettingsPatch = z.infer<typeof DisplaySettingsPatchSchema>;
 
+export const SpeakerProfileSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(80),
+  wordsPerMinute: z.number().min(MIN_WPM).max(MAX_WPM),
+  display: DisplaySettingsSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type SpeakerProfile = z.infer<typeof SpeakerProfileSchema>;
+
 export const PlaybackStateSchema = z.object({
   isPlaying: z.boolean(),
   manualMode: z.boolean(),
@@ -85,9 +100,11 @@ export type ConnectedClient = z.infer<typeof ConnectedClientSchema>;
 
 export const TeleprompterSnapshotSchema = z.object({
   activeDraftId: z.string(),
+  activeSpeakerId: z.string(),
   liveTitle: z.string(),
   liveContent: z.string(),
   drafts: z.array(DraftSchema),
+  speakers: z.array(SpeakerProfileSchema).min(1),
   playback: PlaybackStateSchema,
   display: DisplaySettingsSchema,
   clients: z.array(ConnectedClientSchema),
@@ -100,18 +117,102 @@ export const CreateDraftInputSchema = z.object({
   title: z.string().trim().min(1).max(160),
   content: z.string().default(""),
   selectImmediately: z.boolean().optional(),
+  speakerId: z.string().min(1).nullable().optional(),
 });
 
 export const UpdateDraftInputSchema = z.object({
   title: z.string().trim().min(1).max(160).optional(),
   content: z.string().optional(),
+  speakerId: z.string().min(1).nullable().optional(),
 });
 
 export const CopyDraftInputSchema = z.object({
   title: z.string().trim().min(1).max(160).optional(),
   content: z.string().optional(),
   selectImmediately: z.boolean().optional(),
+  speakerId: z.string().min(1).nullable().optional(),
 });
+
+export const CreateSpeakerInputSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  wordsPerMinute: z.number().min(MIN_WPM).max(MAX_WPM).optional(),
+  display: DisplaySettingsPatchSchema.optional(),
+  copyFromSpeakerId: z.string().min(1).optional(),
+  selectImmediately: z.boolean().optional(),
+});
+
+export const UpdateSpeakerInputSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  wordsPerMinute: z.number().min(MIN_WPM).max(MAX_WPM).optional(),
+  display: DisplaySettingsPatchSchema.optional(),
+});
+
+function hasUniqueIds(items: ReadonlyArray<{ id: string }>): boolean {
+  return new Set(items.map((item) => item.id)).size === items.length;
+}
+
+export const PersistedDataV1Schema = z
+  .object({
+    version: z.literal(1),
+    activeDraftId: z.string().min(1),
+    drafts: z.array(DraftSchema).min(1),
+    display: DisplaySettingsSchema,
+    wordsPerMinute: z.number().min(MIN_WPM).max(MAX_WPM),
+  })
+  .refine((data) => hasUniqueIds(data.drafts), {
+    message: "Draft IDs must be unique",
+    path: ["drafts"],
+  });
+
+export type PersistedDataV1 = z.infer<typeof PersistedDataV1Schema>;
+
+export const PersistedDataV2Schema = z
+  .object({
+    version: z.literal(CONFIG_SCHEMA_VERSION),
+    activeSpeakerId: z.string().min(1),
+    activeDraftId: z.string().min(1),
+    speakers: z.array(SpeakerProfileSchema).min(1),
+    drafts: z.array(DraftSchema).min(1),
+  })
+  .refine((data) => hasUniqueIds(data.speakers), {
+    message: "Speaker IDs must be unique",
+    path: ["speakers"],
+  })
+  .refine((data) => hasUniqueIds(data.drafts), {
+    message: "Draft IDs must be unique",
+    path: ["drafts"],
+  });
+
+export type PersistedDataV2 = z.infer<typeof PersistedDataV2Schema>;
+
+export const StudioConfigExportSchema = z
+  .object({
+    format: z.literal(CONFIG_EXPORT_FORMAT),
+    version: z.literal(CONFIG_SCHEMA_VERSION),
+    exportedAt: z.string(),
+    activeSpeakerId: z.string().min(1),
+    activeDraftId: z.string().min(1),
+    speakers: z.array(SpeakerProfileSchema).min(1),
+    drafts: z.array(DraftSchema).min(1),
+  })
+  .refine((data) => hasUniqueIds(data.speakers), {
+    message: "Speaker IDs must be unique",
+    path: ["speakers"],
+  })
+  .refine((data) => hasUniqueIds(data.drafts), {
+    message: "Draft IDs must be unique",
+    path: ["drafts"],
+  });
+
+export type StudioConfigExport = z.infer<typeof StudioConfigExportSchema>;
+
+export const StudioConfigImportSchema = z.union([
+  StudioConfigExportSchema,
+  PersistedDataV2Schema,
+  PersistedDataV1Schema,
+]);
+
+export type StudioConfigImport = z.infer<typeof StudioConfigImportSchema>;
 
 export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.object({
@@ -155,6 +256,10 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("draft:select"),
     draftId: z.string().min(1),
     resetScroll: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal("speaker:select"),
+    speakerId: z.string().min(1),
   }),
 ]);
 

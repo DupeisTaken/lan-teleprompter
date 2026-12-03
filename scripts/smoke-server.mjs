@@ -49,6 +49,22 @@ async function main() {
     if (!Array.isArray(state.drafts) || state.drafts.length === 0) {
       throw new Error(`/api/state did not include starter drafts`);
     }
+    if (!Array.isArray(state.speakers) || state.speakers.length === 0) {
+      throw new Error(`/api/state did not include starter speakers`);
+    }
+
+    const exportRes = await fetch(`${baseUrl}/api/config/export`);
+    if (!exportRes.ok) {
+      throw new Error(`/api/config/export returned HTTP ${exportRes.status}`);
+    }
+    const exported = await exportRes.json();
+    if (
+      exported.format !== "lan-teleprompter-config" ||
+      !Array.isArray(exported.speakers) ||
+      exported.speakers.length === 0
+    ) {
+      throw new Error(`/api/config/export returned an unexpected payload`);
+    }
 
     for (const route of ["/", "/display"]) {
       const pageRes = await fetch(`${baseUrl}${route}`);
@@ -62,7 +78,7 @@ async function main() {
     }
 
     console.log(
-      `Production server smoke check passed on 127.0.0.1:${port} (/api/health, /api/state, /, /display).`,
+      `Production server smoke check passed on 127.0.0.1:${port} (/api/health, /api/state, /api/config/export, /, /display).`,
     );
   } finally {
     await server.stop();

@@ -17,12 +17,14 @@ import {
 import type {
   Draft,
   FontFamily,
+  SpeakerProfile,
   TextDirection,
 } from "../../shared/protocol.js";
 import { getFontCssFamily } from "../lib/fonts.js";
 
 export interface DraftsPanelProps {
   drafts: Draft[];
+  speakers: SpeakerProfile[];
   activeDraftId: string;
   liveTitle: string;
   liveContent: string;
@@ -37,11 +39,16 @@ export interface DraftsPanelProps {
     options?: { title?: string; content?: string; selectImmediately?: boolean },
   ) => Promise<void>;
   onDeleteDraft: (id: string) => Promise<void>;
+  onAssignDraftSpeaker: (
+    draftId: string,
+    speakerId: string | null,
+  ) => Promise<void>;
   onPushLiveScript: (draftId: string, title: string, content: string) => void;
 }
 
 export function DraftsPanel({
   drafts,
+  speakers,
   activeDraftId,
   liveTitle,
   liveContent,
@@ -53,6 +60,7 @@ export function DraftsPanel({
   onSaveDraft,
   onSaveCopy,
   onDeleteDraft,
+  onAssignDraftSpeaker,
   onPushLiveScript,
 }: DraftsPanelProps) {
   const activeDraft = drafts.find((d) => d.id === activeDraftId) ?? drafts[0];
@@ -319,6 +327,37 @@ export function DraftsPanel({
           placeholder="Speech title"
           className="w-full rounded border border-[#2a2d38] bg-[#0c0d10] px-2.5 py-1.5 text-xs font-medium text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-400 focus:outline-none"
         />
+      </div>
+
+      {/* Draft Speaker Assignment */}
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <label
+          htmlFor="draft-speaker-select"
+          className="shrink-0 text-zinc-400"
+        >
+          Draft Speaker
+        </label>
+        <select
+          id="draft-speaker-select"
+          aria-label="Assign speaker to draft"
+          disabled={busy || !activeDraft}
+          value={activeDraft?.speakerId ?? ""}
+          onChange={(e) => {
+            if (!activeDraft) return;
+            const nextSpeakerId = e.target.value || null;
+            void onAssignDraftSpeaker(activeDraft.id, nextSpeakerId).then(() =>
+              flash("Speaker linked"),
+            );
+          }}
+          className="min-w-0 flex-1 rounded border border-[#2a2d38] bg-[#0c0d10] px-2 py-1 text-xs text-zinc-200 focus:border-zinc-400 focus:outline-none"
+        >
+          <option value="">Follow active speaker</option>
+          {speakers.map((speaker) => (
+            <option key={speaker.id} value={speaker.id}>
+              {speaker.name} ({speaker.wordsPerMinute} WPM)
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Script Editor */}

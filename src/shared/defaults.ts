@@ -1,4 +1,10 @@
-import type { DisplaySettings, Draft, PlaybackState } from "./protocol.js";
+import {
+  DEFAULT_WPM,
+  type DisplaySettings,
+  type Draft,
+  type PlaybackState,
+  type SpeakerProfile,
+} from "./protocol.js";
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   fontSizePx: 44,
@@ -18,11 +24,24 @@ export function createDefaultPlaybackState(nowMs: number): PlaybackState {
   return {
     isPlaying: false,
     manualMode: false,
-    wordsPerMinute: 135,
+    wordsPerMinute: DEFAULT_WPM,
     anchorProgress: 0,
     anchorServerTimeMs: nowMs,
     scrollRevision: 0,
   };
+}
+
+export function createStarterSpeakers(nowIso: string): SpeakerProfile[] {
+  return [
+    {
+      id: "speaker-default",
+      name: "Default Speaker",
+      wordsPerMinute: DEFAULT_WPM,
+      display: { ...DEFAULT_DISPLAY_SETTINGS },
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
 }
 
 export const CALIBRATION_PASSAGES = [
@@ -64,6 +83,7 @@ Thank you for being here tonight. Let's get started.`,
       createdAt: nowIso,
       updatedAt: nowIso,
       copiedFromId: null,
+      speakerId: null,
     },
     {
       id: "draft-product-demo",
@@ -80,6 +100,7 @@ Thanks for watching.`,
       createdAt: nowIso,
       updatedAt: nowIso,
       copiedFromId: null,
+      speakerId: null,
     },
   ];
 }
