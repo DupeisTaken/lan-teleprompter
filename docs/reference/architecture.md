@@ -71,17 +71,18 @@ Invalid JSON or schema-invalid payloads return `{ type: "error", message }`.
 
 ### Client-to-server messages (`ClientMessageSchema`)
 
-| `type`               | Payload fields                                                            | Server effect                                                             |
-| -------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `hello`              | `role: "controller" \| "display"`, `name?: string` (1–60)                 | Updates connected client metadata and broadcasts snapshot                 |
-| `ping`               | `clientSentAtMs: number`                                                  | Replies directly to sender with `pong` containing `serverTimeMs`          |
-| `playback:set`       | `isPlaying?: boolean`, `manualMode?: boolean`, `wordsPerMinute?: 40..320` | Rebases anchor, updates playback, persists WPM if provided, broadcasts    |
-| `playback:seek`      | `progress: 0..1`, `pauseIfPlaying?: boolean`                              | Jumps anchor to `progress` (optionally pausing) and broadcasts            |
-| `playback:nudge`     | `deltaProgress: -1..1`                                                    | Rebases anchor, shifts by `deltaProgress`, clamps `[0, 1]`, broadcasts    |
-| `playback:reset`     | _(none)_                                                                  | Resets progress to `0`, pauses playback, and broadcasts                   |
-| `display:update`     | `patch: Partial<DisplaySettings>`                                         | Validates & persists display settings patch, broadcasts snapshot          |
-| `script:live-update` | `draftId: string`, `title: string` (≤160), `content: string`              | If `draftId` matches active draft, rebases anchor and updates live buffer |
-| `draft:select`       | `draftId: string`, `resetScroll?: boolean` (default `true`)               | Selects persisted draft, loads live buffer, optionally resets scroll      |
+| `type`               | Payload fields                                                            | Server effect                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `hello`              | `role: "controller" \| "display"`, `name?: string` (1–60)                 | Updates connected client metadata and broadcasts snapshot                                                                     |
+| `ping`               | `clientSentAtMs: number`                                                  | Replies directly to sender with `pong` containing `serverTimeMs`                                                              |
+| `playback:set`       | `isPlaying?: boolean`, `manualMode?: boolean`, `wordsPerMinute?: 40..320` | Rebases anchor, updates playback, persists WPM if provided, broadcasts                                                        |
+| `playback:seek`      | `progress: 0..1`, `pauseIfPlaying?: boolean`                              | Jumps anchor to `progress` (optionally pausing) and broadcasts                                                                |
+| `playback:nudge`     | `deltaProgress: -1..1`                                                    | Rebases anchor, shifts by `deltaProgress`, clamps `[0, 1]`, broadcasts                                                        |
+| `playback:reset`     | _(none)_                                                                  | Resets progress to `0`, pauses playback, and broadcasts                                                                       |
+| `display:update`     | `patch: Partial<DisplaySettings>`                                         | Validates & persists display settings patch, broadcasts snapshot                                                              |
+| `script:live-update` | `draftId: string`, `title: string` (≤160), `content: string`              | If `draftId` matches active draft, rebases anchor and updates live buffer                                                     |
+| `draft:select`       | `draftId: string`, `resetScroll?: boolean` (default `true`)               | Selects persisted draft, activates its linked speaker (if any), loads live buffer, optionally resets scroll                   |
+| `speaker:select`     | `speakerId: string`                                                       | Switches active speaker profile, rebases playback to that speaker's saved WPM, applies their display settings, and broadcasts |
 
 ### Server-to-client messages (`ServerMessageSchema`)
 
@@ -98,17 +99,24 @@ Express JSON body limit is `2mb`. Every mutating draft endpoint updates
 clients, and returns `{ draft, snapshot }` (or `{ ok: true, snapshot }` for
 delete).
 
-| Method   | Path                     | Description                                                                                                     |
-| -------- | ------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/health`            | Returns `{ ok: true, serverTimeMs, clientsCount }`                                                              |
-| `GET`    | `/api/network`           | Returns `{ port, hostname, addresses[] }` with Studio and Display LAN URLs                                      |
-| `GET`    | `/api/state`             | Returns the current `TeleprompterSnapshot`                                                                      |
-| `GET`    | `/api/drafts`            | Returns `{ activeDraftId, drafts }`                                                                             |
-| `POST`   | `/api/drafts`            | Creates a draft (`title`, `content`, optional `selectImmediately`, default `true`; resets scroll when selected) |
-| `PATCH`  | `/api/drafts/:id`        | Updates `title` and/or `content`; syncs active live buffer without resetting scroll                             |
-| `POST`   | `/api/drafts/:id/copy`   | Clones a draft with optional `title`, `content`, `selectImmediately` (auto-names `(Copy)`, `(Copy 2)`, ...)     |
-| `DELETE` | `/api/drafts/:id`        | Deletes a draft; creates `Untitled Speech` if removing the final draft                                          |
-| `POST`   | `/api/drafts/:id/select` | Selects a draft (`{ resetScroll?: boolean }`, default `true`)                                                   |
+| Method   | Path                       | Description                                                                                                        |
+| -------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `GET`    | `/api/health`              | Returns `{ ok: true, serverTimeMs, clientsCount }`                                                                 |
+| `GET`    | `/api/network`             | Returns `{ port, hostname, addresses[] }` with Studio and Display LAN URLs                                         |
+| `GET`    | `/api/state`               | Returns the current `TeleprompterSnapshot`                                                                         |
+| `GET`    | `/api/drafts`              | Returns `{ activeDraftId, drafts }`                                                                                |
+| `POST`   | `/api/drafts`              | Creates a draft (`title`, `content`, optional `selectImmediately`, default `true`; resets scroll when selected)    |
+| `PATCH`  | `/api/drafts/:id`          | Updates `title` and/or `content`; syncs active live buffer without resetting scroll                                |
+| `POST`   | `/api/drafts/:id/copy`     | Clones a draft with optional `title`, `content`, `selectImmediately` (auto-names `(Copy)`, `(Copy 2)`, ...)        |
+| `DELETE` | `/api/drafts/:id`          | Deletes a draft; creates `Untitled Speech` if removing the final draft                                             |
+| `POST`   | `/api/drafts/:id/select`   | Selects a draft (`{ resetScroll?: boolean }`, default `true`), activating its linked speaker if set                |
+| `GET`    | `/api/speakers`            | Returns `{ activeSpeakerId, speakers }`                                                                            |
+| `POST`   | `/api/speakers`            | Creates a speaker profile (`name`, optional `wordsPerMinute`, `display`, `copyFromSpeakerId`, `selectImmediately`) |
+| `PATCH`  | `/api/speakers/:id`        | Updates a speaker profile's `name`, `wordsPerMinute`, and/or `display` settings                                    |
+| `DELETE` | `/api/speakers/:id`        | Deletes a speaker, clears `speakerId` on referencing drafts, and creates `Default Speaker` if none remain          |
+| `POST`   | `/api/speakers/:id/select` | Activates a speaker profile, switching synchronized pace, fonts, and display formatting across LAN clients         |
+| `GET`    | `/api/config/export`       | Downloads full studio configuration (`lan-teleprompter-config-YYYY-MM-DD.json`) with all speakers and drafts       |
+| `POST`   | `/api/config/import`       | Validates (`StudioConfigImportSchema`, supporting v2 export/state and legacy v1) and restores full state           |
 
 In production (when `dist/client/index.html` exists), Express serves static
 assets from `dist/client/` and falls back non-`/api/*`, non-`/ws` `GET` routes
@@ -170,28 +178,51 @@ Variable`), or `"mono-cue"` (`IBM Plex Mono`). Webfont WOFF2 subsets are
 
 ## Persistence and atomic JSON store
 
-`TeleprompterStore` (`src/server/store.ts`) persists schema version `1` to
-`DATA_FILE` (default `data/studio-state.json`):
+`TeleprompterStore` (`src/server/store.ts`) persists schema version `2` to
+`DATA_FILE` (default `data/studio-state.json`), storing pace (`wordsPerMinute`),
+fonts, and display formatting independently for every speaker profile:
 
 ```json
 {
-  "version": 1,
+  "version": 2,
+  "activeSpeakerId": "speaker-default",
   "activeDraftId": "draft-welcome",
-  "drafts": [],
-  "display": {},
-  "wordsPerMinute": 135
+  "speakers": [
+    {
+      "id": "speaker-default",
+      "name": "Default Speaker",
+      "wordsPerMinute": 135,
+      "display": {},
+      "createdAt": "...",
+      "updatedAt": "..."
+    }
+  ],
+  "drafts": []
 }
 ```
 
+- **Automatic v1 → v2 migration**: Loading an existing version `1` file
+  migrates its `wordsPerMinute` and `display` settings into a `Default Speaker`
+  profile while preserving all drafts, then re-persists atomically.
+- **Per-speaker persistence**: `playback:set` (when `wordsPerMinute` is set) and
+  `display:update` persist directly onto the active speaker profile. Selecting a
+  speaker or selecting a draft linked via `speakerId` broadcasts that speaker's
+  saved pace, font, and formatting to all connected LAN clients.
+- **Configuration export & import**: `GET /api/config/export` produces a
+  validated `StudioConfigExport` JSON file (`format: "lan-teleprompter-config"`,
+  `version: 2`, `exportedAt`, `activeSpeakerId`, `activeDraftId`, `speakers`,
+  `drafts`). `POST /api/config/import` validates and atomically restores an
+  exported file (or legacy v1 state file) and broadcasts the new snapshot.
 - **Atomic serialized writes**: Every `persist()` appends onto an internal
   `writeChain`, writes formatted JSON to a random `.tmp` sibling file, and
   atomically replaces the target with `fs.rename()`.
-- **Non-empty draft invariant**: `drafts` always contains at least one draft.
-  Deleting the final draft creates a blank `Untitled Speech` entry and selects
-  it.
+- **Non-empty invariants**: Both `speakers` and `drafts` always contain at least
+  one entry. Deleting the final speaker creates a `Default Speaker`; deleting
+  the final draft creates a blank `Untitled Speech` entry.
 - **Corrupt or missing file recovery**: If the file does not exist (`ENOENT`) or
-  fails `PersistedDataSchema` validation, the store falls back to clean starter
-  drafts (`createStarterDrafts`) and writes a valid state file.
+  fails schema validation, the store falls back to clean starter speakers and
+  drafts (`createStarterSpeakers`, `createStarterDrafts`) and writes a valid
+  state file.
 - **Live buffer vs. saved draft**: `script:live-update` updates the in-memory
   live buffer on `TeleprompterHub` immediately without rewriting disk on every
   keystroke; clicking **Save Draft** (`PATCH /api/drafts/:id`) or **Save Copy**

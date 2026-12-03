@@ -77,6 +77,28 @@ The Studio workspace uses a two-section layout: the **Control Panel** on the
 left and the **Live Teleprompter Preview** on the right. Use the top bar layout
 toggle to swap left/right panes for left-handed or dual-monitor setups.
 
+### Speaker profiles and full configuration export
+
+Every speaker can keep their own saved pace, font, and formatting settings:
+
+- **Speaker selector (top of Control Panel)** — Switch between speakers, add a
+  new speaker, duplicate an existing speaker (preserving mirror/font/pace
+  preferences), rename, or delete speakers.
+- **Automatic per-speaker saving** — Changing scrolling speed (`WPM`), applying
+  a **Read Testing** result, or updating any **Display & Fonts** setting (font
+  family, text direction, size, line spacing, margins, edge fade, anchor height,
+  side anchors, mirror X/Y, or theme) automatically saves to the active speaker
+  and syncs across all LAN displays.
+- **Draft Speaker linking** — In **Script & Drafts**, set **Draft Speaker** to
+  link a script to a specific speaker (or leave it on **Follow active speaker**).
+  Selecting a linked draft automatically switches to that speaker's saved pace,
+  fonts, and formatting.
+- **Export Config / Import (top bar)** — Click **Export Config** to download a
+  portable `lan-teleprompter-config-YYYY-MM-DD.json` file containing every
+  speaker profile (pace, fonts, and formatting), all speech drafts, and active
+  selections. Click **Import** to restore a saved configuration file across all
+  connected LAN screens.
+
 ### Playback and scrolling
 
 - **Auto-Scroll / Pause** (or `Space` when focus is outside text inputs) —

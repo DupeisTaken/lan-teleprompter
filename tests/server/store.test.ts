@@ -3,6 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { TeleprompterStore } from "../../src/server/store.js";
+import { DEFAULT_DISPLAY_SETTINGS } from "../../src/shared/defaults.js";
+import {
+  CONFIG_EXPORT_FORMAT,
+  CONFIG_SCHEMA_VERSION,
+  StudioConfigExportSchema,
+} from "../../src/shared/protocol.js";
 
 const tempDirs: string[] = [];
 
@@ -27,6 +33,7 @@ describe("TeleprompterStore", () => {
     await store.load();
 
     expect(store.listDrafts().length).toBeGreaterThanOrEqual(2);
+    expect(store.listSpeakers().length).toBe(1);
 
     const created = await store.createDraft({
       title: "Town Hall",
@@ -90,5 +97,245 @@ describe("TeleprompterStore", () => {
 
     expect(store.listDrafts()).toHaveLength(1);
     expect(store.getActiveDraft().title).toBe("Untitled Speech");
+  });
+
+  it("saves independent pace, fonts, and formatting per speaker and restores them across switches and reloads", async () => {
+    const filePath = await createTempDataPath();
+    const store = new TeleprompterStore(filePath);
+    await store.load();
+
+    const speakerA = await store.createSpeaker({
+      name: "Alice Keynote",
+      wordsPerMinute: 162,
+      display: {
+        fontFamily: "hyperlegible",
+        fontSizePx: 56,
+        lineHeight: 1.7,
+        horizontalPaddingPct: 16,
+        fadeDepthPct: 32,
+        theme: "paper-light",
+        textDirection: "ltr",
+        mirrorHorizontal: true,
+      },
+    });
+
+    const speakerB = await store.createSpeaker({
+      name: "Dr. Chen",
+      wordsPerMinute: 112,
+      display: {
+        fontFamily: "cjk-sans",
+        fontSizePx: 48,
+        lineHeight: 1.85,
+        horizontalPaddingPct: 8,
+        fadeDepthPct: 20,
+        theme: "amber-contrast",
+        textDirection: "auto",
+        showReadingGuide: false,
+      },
+    });
+
+    // Active speaker is speakerB; editing WPM and display updates only speakerB
+    await store.setWordsPerMinute(118);
+    await store.updateDisplay({ readingGuideOffsetPct: 42 });
+
+    // Switching back to speakerA restores all of speakerA's pace, fonts, and formatting
+    await store.selectSpeaker(speakerA.id);
+    expect(store.getWordsPerMinute()).toBe(162);
+    expect(store.getDisplaySettings()).toMatchObject({
+      fontFamily: "hyperlegible",
+      fontSizePx: 56,
+      lineHeight: 1.7,
+      horizontalPaddingPct: 16,
+      fadeDepthPct: 32,
+      theme: "paper-light",
+      textDirection: "ltr",
+      mirrorHorizontal: true,
+    });
+
+    // Duplicating speakerA copies all pace, font, and formatting settings
+    const duplicate = await store.createSpeaker({
+      name: "Alice Q&A",
+      copyFromSpeakerId: speakerA.id,
+    });
+    expect(duplicate.wordsPerMinute).toBe(162);
+    expect(duplicate.display).toEqual(speakerA.display);
+
+    // Reload from disk and verify every speaker's configuration persisted cleanly
+    const reloaded = new TeleprompterStore(filePath);
+    await reloaded.load();
+    const reloadedB = reloaded.getSpeaker(speakerB.id);
+    expect(reloadedB?.wordsPerMinute).toBe(118);
+    expect(reloadedB?.display).toMatchObject({
+      fontFamily: "cjk-sans",
+      fontSizePx: 48,
+      lineHeight: 1.85,
+      theme: "amber-contrast",
+      showReadingGuide: false,
+      readingGuideOffsetPct: 42,
+    });
+  });
+
+  it("links drafts to speakers and switches speaker settings when selecting a linked draft", async () => {
+    const filePath = await createTempDataPath();
+    const store = new TeleprompterStore(filePath);
+    await store.load();
+
+    const defaultSpeakerId = store.getActiveSpeakerId();
+    const guest = await store.createSpeaker({
+      name: "Guest Presenter",
+      wordsPerMinute: 185,
+      display: { fontFamily: "editorial-serif", fontSizePx: 62 },
+    });
+
+    const guestDraft = await store.createDraft({
+      title: "Guest Segment",
+      content: "Hello from our guest presenter.",
+      speakerId: guest.id,
+    });
+
+    // Switch back to default speaker and another draft
+    await store.selectSpeaker(defaultSpeakerId);
+    const otherDraft = store.listDrafts().find((d) => d.id !== guestDraft.id)!;
+    await store.selectDraft(otherDraft.id);
+    expect(store.getActiveSpeakerId()).toBe(defaultSpeakerId);
+    expect(store.getWordsPerMinute()).toBe(135);
+
+    // Selecting the guest's draft automatically activates guest's pace & display
+    await store.selectDraft(guestDraft.id);
+    expect(store.getActiveSpeakerId()).toBe(guest.id);
+    expect(store.getWordsPerMinute()).toBe(185);
+    expect(store.getDisplaySettings().fontFamily).toBe("editorial-serif");
+    expect(store.getDisplaySettings().fontSizePx).toBe(62);
+
+    // Deleting the guest speaker clears draft.speakerId and keeps at least one speaker
+    await store.deleteSpeaker(guest.id);
+    expect(store.getDraft(guestDraft.id)?.speakerId).toBeNull();
+    expect(store.listSpeakers().length).toBeGreaterThanOrEqual(1);
+
+    // Deleting every remaining speaker creates a clean Default Speaker fallback
+    for (const speaker of store.listSpeakers()) {
+      await store.deleteSpeaker(speaker.id);
+    }
+    expect(store.listSpeakers()).toHaveLength(1);
+    expect(store.getActiveSpeaker().name).toBe("Default Speaker");
+  });
+
+  it("migrates legacy v1 persisted state files to v2 without losing drafts, pace, or display", async () => {
+    const filePath = await createTempDataPath();
+    const legacyV1 = {
+      version: 1,
+      activeDraftId: "draft-legacy",
+      drafts: [
+        {
+          id: "draft-legacy",
+          title: "Legacy Speech",
+          content: "Migrated cleanly from v1.",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          copiedFromId: null,
+        },
+      ],
+      display: {
+        ...DEFAULT_DISPLAY_SETTINGS,
+        fontFamily: "mono-cue",
+        fontSizePx: 50,
+        theme: "amber-contrast",
+      },
+      wordsPerMinute: 148,
+    };
+    await fs.writeFile(filePath, JSON.stringify(legacyV1, null, 2), "utf-8");
+
+    const store = new TeleprompterStore(filePath);
+    await store.load();
+
+    expect(store.getActiveDraft().title).toBe("Legacy Speech");
+    expect(store.listSpeakers()).toHaveLength(1);
+    expect(store.getWordsPerMinute()).toBe(148);
+    expect(store.getDisplaySettings().fontFamily).toBe("mono-cue");
+    expect(store.getDisplaySettings().fontSizePx).toBe(50);
+    expect(store.getDisplaySettings().theme).toBe("amber-contrast");
+
+    // Disk file is upgraded to v2
+    const persistedRaw = JSON.parse(await fs.readFile(filePath, "utf-8")) as {
+      version: number;
+      speakers: unknown[];
+    };
+    expect(persistedRaw.version).toBe(CONFIG_SCHEMA_VERSION);
+    expect(persistedRaw.speakers).toHaveLength(1);
+  });
+
+  it("exports all configuration including every speaker's pace, fonts, and formatting and imports it cleanly", async () => {
+    const sourcePath = await createTempDataPath();
+    const sourceStore = new TeleprompterStore(sourcePath);
+    await sourceStore.load();
+
+    const host = await sourceStore.updateSpeaker(
+      sourceStore.getActiveSpeakerId(),
+      {
+        name: "Main Host",
+        wordsPerMinute: 144,
+        display: { fontFamily: "hyperlegible", fontSizePx: 52 },
+      },
+    );
+    const panelist = await sourceStore.createSpeaker({
+      name: "Panelist RTL",
+      wordsPerMinute: 120,
+      display: {
+        fontFamily: "editorial-serif",
+        fontSizePx: 60,
+        lineHeight: 1.9,
+        textDirection: "rtl",
+        theme: "paper-light",
+        mirrorVertical: true,
+      },
+    });
+    const draft = await sourceStore.createDraft({
+      title: "Closing Remarks",
+      content: "Thank you all for joining us tonight.",
+      speakerId: panelist.id,
+    });
+
+    const exported = sourceStore.exportConfig();
+    expect(StudioConfigExportSchema.safeParse(exported).success).toBe(true);
+    expect(exported.format).toBe(CONFIG_EXPORT_FORMAT);
+    expect(exported.version).toBe(CONFIG_SCHEMA_VERSION);
+    expect(exported.activeSpeakerId).toBe(panelist.id);
+    expect(exported.activeDraftId).toBe(draft.id);
+    expect(exported.speakers).toHaveLength(2);
+    expect(exported.speakers.find((s) => s.id === host!.id)).toMatchObject({
+      name: "Main Host",
+      wordsPerMinute: 144,
+      display: expect.objectContaining({
+        fontFamily: "hyperlegible",
+        fontSizePx: 52,
+      }),
+    });
+    expect(exported.speakers.find((s) => s.id === panelist.id)).toMatchObject({
+      name: "Panelist RTL",
+      wordsPerMinute: 120,
+      display: expect.objectContaining({
+        fontFamily: "editorial-serif",
+        fontSizePx: 60,
+        lineHeight: 1.9,
+        textDirection: "rtl",
+        theme: "paper-light",
+        mirrorVertical: true,
+      }),
+    });
+
+    // Import into a brand new store and reload from disk
+    const targetPath = await createTempDataPath();
+    const targetStore = new TeleprompterStore(targetPath);
+    await targetStore.load();
+    await targetStore.importConfig(exported);
+
+    const reloadedTarget = new TeleprompterStore(targetPath);
+    await reloadedTarget.load();
+    expect(reloadedTarget.listSpeakers()).toHaveLength(2);
+    expect(reloadedTarget.getActiveSpeaker().name).toBe("Panelist RTL");
+    expect(reloadedTarget.getWordsPerMinute()).toBe(120);
+    expect(reloadedTarget.getDisplaySettings().textDirection).toBe("rtl");
+    expect(reloadedTarget.getActiveDraft().title).toBe("Closing Remarks");
+    expect(reloadedTarget.getActiveDraft().speakerId).toBe(panelist.id);
   });
 });

@@ -21,6 +21,7 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
   const [lanModalOpen, setLanModalOpen] = useState(false);
   const [swapLayout, setSwapLayout] = useState(false);
   const [lastTestedWpm, setLastTestedWpm] = useState<number | null>(null);
+  const [configError, setConfigError] = useState<string | null>(null);
 
   const weightedWords = snapshot
     ? analyzeSpeech(snapshot.liveContent).weightedWords
@@ -58,6 +59,11 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
     );
   }
 
+  const activeSpeaker =
+    snapshot.speakers.find((s) => s.id === snapshot.activeSpeakerId) ??
+    snapshot.speakers[0];
+  const bannerError = configError ?? errorMessage;
+
   return (
     <div className="flex h-full min-h-screen flex-col bg-[#0c0d10] text-zinc-100">
       <TopBar
@@ -67,11 +73,14 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
         swapLayout={swapLayout}
         onToggleSwapLayout={() => setSwapLayout((prev) => !prev)}
         onOpenLanConnect={() => setLanModalOpen(true)}
+        onExportConfig={client.exportConfig}
+        onImportConfig={client.importConfig}
+        onConfigError={setConfigError}
       />
 
-      {errorMessage && (
+      {bannerError && (
         <div className="border-b border-red-900/60 bg-red-950/40 px-4 py-1.5 text-xs text-red-200">
-          {errorMessage}
+          {bannerError}
         </div>
       )}
 
@@ -95,6 +104,11 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
           onSaveDraft={client.saveDraft}
           onSaveCopy={client.saveDraftCopy}
           onDeleteDraft={client.deleteDraft}
+          onAssignDraftSpeaker={client.assignDraftSpeaker}
+          onSelectSpeaker={client.selectSpeaker}
+          onCreateSpeaker={client.createSpeaker}
+          onUpdateSpeaker={client.updateSpeaker}
+          onDeleteSpeaker={client.deleteSpeaker}
           onPushLiveScript={client.pushLiveScript}
           onOpenReadTest={() => setReadTestOpen(true)}
         />
@@ -113,6 +127,7 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
       <ReadTestModal
         open={readTestOpen}
         activeScriptContent={snapshot.liveContent}
+        activeSpeakerName={activeSpeaker?.name}
         currentWpm={snapshot.playback.wordsPerMinute}
         fontFamily={snapshot.display.fontFamily}
         textDirection={snapshot.display.textDirection}

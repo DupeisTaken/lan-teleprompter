@@ -7,6 +7,7 @@ import type {
 import { DisplayControls } from "./DisplayControls.js";
 import { DraftsPanel } from "./DraftsPanel.js";
 import { PlaybackControls } from "./PlaybackControls.js";
+import { SpeakerBar } from "./SpeakerBar.js";
 
 type PanelTab = "script" | "display";
 
@@ -31,6 +32,18 @@ export interface ControlPanelProps {
     options?: { title?: string; content?: string; selectImmediately?: boolean },
   ) => Promise<void>;
   onDeleteDraft: (id: string) => Promise<void>;
+  onAssignDraftSpeaker: (
+    draftId: string,
+    speakerId: string | null,
+  ) => Promise<void>;
+  onSelectSpeaker: (speakerId: string) => Promise<void>;
+  onCreateSpeaker: (input: {
+    name: string;
+    copyFromSpeakerId?: string;
+    selectImmediately?: boolean;
+  }) => Promise<void>;
+  onUpdateSpeaker: (id: string, patch: { name?: string }) => Promise<void>;
+  onDeleteSpeaker: (id: string) => Promise<void>;
   onPushLiveScript: (draftId: string, title: string, content: string) => void;
   onOpenReadTest: () => void;
 }
@@ -49,16 +62,34 @@ export function ControlPanel({
   onSaveDraft,
   onSaveCopy,
   onDeleteDraft,
+  onAssignDraftSpeaker,
+  onSelectSpeaker,
+  onCreateSpeaker,
+  onUpdateSpeaker,
+  onDeleteSpeaker,
   onPushLiveScript,
   onOpenReadTest,
 }: ControlPanelProps) {
   const [activeTab, setActiveTab] = useState<PanelTab>("script");
+  const activeSpeaker =
+    snapshot.speakers.find((s) => s.id === snapshot.activeSpeakerId) ??
+    snapshot.speakers[0];
 
   return (
     <aside
       aria-label="Teleprompter Control Panel"
       className="flex w-full shrink-0 flex-col border-b border-[#22252e] bg-[#111318] lg:h-full lg:w-[420px] lg:border-r lg:border-b-0 xl:w-[450px]"
     >
+      {/* Active Speaker Profile Selector */}
+      <SpeakerBar
+        speakers={snapshot.speakers}
+        activeSpeakerId={snapshot.activeSpeakerId}
+        onSelectSpeaker={onSelectSpeaker}
+        onCreateSpeaker={onCreateSpeaker}
+        onUpdateSpeaker={onUpdateSpeaker}
+        onDeleteSpeaker={onDeleteSpeaker}
+      />
+
       {/* Pinned Transport & Pace Controls */}
       <PlaybackControls
         playback={snapshot.playback}
@@ -137,6 +168,7 @@ export function ControlPanel({
         {activeTab === "script" ? (
           <DraftsPanel
             drafts={snapshot.drafts}
+            speakers={snapshot.speakers}
             activeDraftId={snapshot.activeDraftId}
             liveTitle={snapshot.liveTitle}
             liveContent={snapshot.liveContent}
@@ -148,11 +180,13 @@ export function ControlPanel({
             onSaveDraft={onSaveDraft}
             onSaveCopy={onSaveCopy}
             onDeleteDraft={onDeleteDraft}
+            onAssignDraftSpeaker={onAssignDraftSpeaker}
             onPushLiveScript={onPushLiveScript}
           />
         ) : (
           <DisplayControls
             display={snapshot.display}
+            activeSpeakerName={activeSpeaker?.name}
             onUpdateDisplay={onUpdateDisplay}
           />
         )}

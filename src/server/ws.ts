@@ -85,9 +85,11 @@ export class TeleprompterHub {
 
     return {
       activeDraftId: this.store.getActiveDraftId(),
+      activeSpeakerId: this.store.getActiveSpeakerId(),
       liveTitle: this.liveTitle,
       liveContent: this.liveContent,
       drafts: this.store.listDrafts(),
+      speakers: this.store.listSpeakers(),
       playback: { ...this.playback },
       display: this.store.getDisplaySettings(),
       clients: Array.from(this.clients.values()),
@@ -96,13 +98,48 @@ export class TeleprompterHub {
   }
 
   syncActiveDraftFromStore(options?: { resetScroll?: boolean }): void {
+    const nowMs = Date.now();
     const active = this.store.getActiveDraft();
-    this.liveTitle = active.title;
-    this.liveContent = active.content;
+    const nextWpm = this.store.getWordsPerMinute();
     if (options?.resetScroll) {
-      this.playback = applyPlaybackSeek(this.playback, Date.now(), 0, true);
+      this.liveTitle = active.title;
+      this.liveContent = active.content;
+      this.playback = {
+        ...applyPlaybackSeek(this.playback, nowMs, 0, true),
+        wordsPerMinute: nextWpm,
+      };
+    } else {
+      const prevWeightedWords = analyzeSpeech(this.liveContent).weightedWords;
+      this.playback = applyPlaybackUpdate(
+        this.playback,
+        prevWeightedWords,
+        nowMs,
+        { wordsPerMinute: nextWpm },
+      );
+      this.liveTitle = active.title;
+      this.liveContent = active.content;
     }
     this.broadcastSnapshot();
+  }
+
+  syncActiveSpeakerFromStore(): void {
+    const nextWpm = this.store.getWordsPerMinute();
+    if (this.playback.wordsPerMinute !== nextWpm) {
+      const weightedWords = analyzeSpeech(this.liveContent).weightedWords;
+      this.playback = applyPlaybackUpdate(
+        this.playback,
+        weightedWords,
+        Date.now(),
+        { wordsPerMinute: nextWpm },
+      );
+    }
+    this.broadcastSnapshot();
+  }
+
+  syncAllFromStore(options?: { resetScroll?: boolean }): void {
+    this.syncActiveDraftFromStore({
+      resetScroll: options?.resetScroll ?? true,
+    });
   }
 
   broadcastSnapshot(): void {
@@ -256,6 +293,16 @@ export class TeleprompterHub {
         this.syncActiveDraftFromStore({
           resetScroll: message.resetScroll ?? true,
         });
+        return;
+      }
+
+      case "speaker:select": {
+        const selected = await this.store.selectSpeaker(message.speakerId);
+        if (!selected) {
+          this.sendTo(socket, { type: "error", message: "Speaker not found" });
+          return;
+        }
+        this.syncActiveSpeakerFromStore();
         return;
       }
     }

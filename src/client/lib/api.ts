@@ -1,6 +1,9 @@
 import type {
+  DisplaySettingsPatch,
   Draft,
   NetworkInfoResponse,
+  SpeakerProfile,
+  StudioConfigExport,
   TeleprompterSnapshot,
 } from "../../shared/protocol.js";
 
@@ -39,6 +42,7 @@ export function createDraftApi(input: {
   title: string;
   content: string;
   selectImmediately?: boolean;
+  speakerId?: string | null;
 }): Promise<{ draft: Draft; snapshot: TeleprompterSnapshot }> {
   return requestJson("/api/drafts", {
     method: "POST",
@@ -48,7 +52,7 @@ export function createDraftApi(input: {
 
 export function updateDraftApi(
   id: string,
-  input: { title?: string; content?: string },
+  input: { title?: string; content?: string; speakerId?: string | null },
 ): Promise<{ draft: Draft; snapshot: TeleprompterSnapshot }> {
   return requestJson(`/api/drafts/${encodeURIComponent(id)}`, {
     method: "PATCH",
@@ -58,7 +62,12 @@ export function updateDraftApi(
 
 export function copyDraftApi(
   sourceId: string,
-  input?: { title?: string; content?: string; selectImmediately?: boolean },
+  input?: {
+    title?: string;
+    content?: string;
+    selectImmediately?: boolean;
+    speakerId?: string | null;
+  },
 ): Promise<{ draft: Draft; snapshot: TeleprompterSnapshot }> {
   return requestJson(`/api/drafts/${encodeURIComponent(sourceId)}/copy`, {
     method: "POST",
@@ -81,5 +90,61 @@ export function selectDraftApi(
   return requestJson(`/api/drafts/${encodeURIComponent(id)}/select`, {
     method: "POST",
     body: JSON.stringify({ resetScroll }),
+  });
+}
+
+export function createSpeakerApi(input: {
+  name: string;
+  wordsPerMinute?: number;
+  display?: DisplaySettingsPatch;
+  copyFromSpeakerId?: string;
+  selectImmediately?: boolean;
+}): Promise<{ speaker: SpeakerProfile; snapshot: TeleprompterSnapshot }> {
+  return requestJson("/api/speakers", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateSpeakerApi(
+  id: string,
+  input: {
+    name?: string;
+    wordsPerMinute?: number;
+    display?: DisplaySettingsPatch;
+  },
+): Promise<{ speaker: SpeakerProfile; snapshot: TeleprompterSnapshot }> {
+  return requestJson(`/api/speakers/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteSpeakerApi(
+  id: string,
+): Promise<{ ok: boolean; snapshot: TeleprompterSnapshot }> {
+  return requestJson(`/api/speakers/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export function selectSpeakerApi(
+  id: string,
+): Promise<{ speaker: SpeakerProfile; snapshot: TeleprompterSnapshot }> {
+  return requestJson(`/api/speakers/${encodeURIComponent(id)}/select`, {
+    method: "POST",
+  });
+}
+
+export function exportConfigApi(): Promise<StudioConfigExport> {
+  return requestJson<StudioConfigExport>("/api/config/export");
+}
+
+export function importConfigApi(
+  config: unknown,
+): Promise<{ ok: boolean; snapshot: TeleprompterSnapshot }> {
+  return requestJson("/api/config/import", {
+    method: "POST",
+    body: JSON.stringify(config),
   });
 }
