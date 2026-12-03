@@ -25,15 +25,26 @@ const DIRECTIONS: Array<{ id: TextDirection; label: string }> = [
 
 export interface DisplayControlsProps {
   display: DisplaySettings;
+  activeSpeakerName?: string;
   onUpdateDisplay: (patch: DisplaySettingsPatch) => void;
 }
 
 export function DisplayControls({
   display,
+  activeSpeakerName,
   onUpdateDisplay,
 }: DisplayControlsProps) {
   return (
     <div className="space-y-4 p-4 text-xs">
+      {activeSpeakerName && (
+        <div className="flex items-center justify-between rounded border border-[#22252e] bg-[#0e1014] px-2.5 py-1.5 text-[11px] text-zinc-400">
+          <span>Saved to speaker</span>
+          <span className="truncate font-medium text-zinc-200">
+            {activeSpeakerName}
+          </span>
+        </div>
+      )}
+
       {/* Multilanguage Font Family */}
       <div className="space-y-1.5">
         <span className="block text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">

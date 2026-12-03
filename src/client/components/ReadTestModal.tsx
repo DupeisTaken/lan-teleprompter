@@ -71,6 +71,7 @@ function buildPassageSegments(text: string): {
 export interface ReadTestModalProps {
   open: boolean;
   activeScriptContent: string;
+  activeSpeakerName?: string;
   currentWpm: number;
   fontFamily: FontFamily;
   textDirection: TextDirection;
@@ -81,6 +82,7 @@ export interface ReadTestModalProps {
 export function ReadTestModal({
   open,
   activeScriptContent,
+  activeSpeakerName,
   currentWpm,
   fontFamily,
   textDirection,
@@ -256,7 +258,8 @@ export function ReadTestModal({
             </h2>
             <p className="mt-0.5 text-xs text-zinc-400">
               Weighted by word length, syllable density, numbers, and
-              punctuation pauses.
+              punctuation pauses
+              {activeSpeakerName ? ` · Saving to ${activeSpeakerName}` : ""}.
             </p>
           </div>
 

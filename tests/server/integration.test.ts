@@ -7,10 +7,15 @@ import {
   createTeleprompterServer,
   type TeleprompterServerInstance,
 } from "../../src/server/app.js";
-import type {
-  ClientMessage,
-  ServerMessage,
-  TeleprompterSnapshot,
+import {
+  CONFIG_EXPORT_FORMAT,
+  CONFIG_SCHEMA_VERSION,
+  StudioConfigExportSchema,
+  type ClientMessage,
+  type ServerMessage,
+  type SpeakerProfile,
+  type StudioConfigExport,
+  type TeleprompterSnapshot,
 } from "../../src/shared/protocol.js";
 
 let server: TeleprompterServerInstance | null = null;
@@ -205,6 +210,155 @@ describe("LAN server HTTP + WebSocket synchronization", () => {
     );
 
     controller.close();
+    display.close();
+  });
+
+  it("syncs per-speaker pace/fonts/formatting and supports full configuration export & import", async () => {
+    const dir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "lan-teleprompter-it-cfg-"),
+    );
+    tempDirs.push(dir);
+
+    server = await createTeleprompterServer({
+      dataFilePath: path.join(dir, "state.json"),
+      host: "127.0.0.1",
+      port: 0,
+    });
+    const { port } = await server.start();
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const wsUrl = `ws://127.0.0.1:${port}/ws`;
+
+    const display = await TestWsClient.connect(wsUrl);
+    display.send({ type: "hello", role: "display", name: "Stage Monitor" });
+    const initial = await display.waitForSnapshot((s) =>
+      s.clients.some((c) => c.name === "Stage Monitor"),
+    );
+
+    const firstSpeakerId = initial.activeSpeakerId;
+
+    // Update default speaker pace & font via REST
+    const patchDefaultRes = await fetch(
+      `${baseUrl}/api/speakers/${encodeURIComponent(firstSpeakerId)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Keynote Host",
+          wordsPerMinute: 145,
+          display: { fontFamily: "hyperlegible", fontSizePx: 50 },
+        }),
+      },
+    );
+    expect(patchDefaultRes.status).toBe(200);
+
+    // Create a second speaker with distinct pace, font, and formatting
+    const createSpeakerRes = await fetch(`${baseUrl}/api/speakers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Speaker B",
+        wordsPerMinute: 115,
+        display: {
+          fontFamily: "cjk-sans",
+          fontSizePx: 60,
+          lineHeight: 1.8,
+          theme: "amber-contrast",
+        },
+      }),
+    });
+    expect(createSpeakerRes.status).toBe(201);
+    const createdBody = (await createSpeakerRes.json()) as {
+      speaker: SpeakerProfile;
+      snapshot: TeleprompterSnapshot;
+    };
+    const speakerBId = createdBody.speaker.id;
+
+    // Display automatically receives Speaker B's pace, font, and formatting
+    const speakerBSnap = await display.waitForSnapshot(
+      (s) =>
+        s.activeSpeakerId === speakerBId &&
+        s.playback.wordsPerMinute === 115 &&
+        s.display.fontFamily === "cjk-sans" &&
+        s.display.theme === "amber-contrast",
+    );
+    expect(speakerBSnap.display.fontSizePx).toBe(60);
+
+    // Export full studio configuration to JSON
+    const exportRes = await fetch(`${baseUrl}/api/config/export`);
+    expect(exportRes.status).toBe(200);
+    expect(exportRes.headers.get("content-disposition")).toContain(
+      'attachment; filename="lan-teleprompter-config-',
+    );
+    const exportedJson = (await exportRes.json()) as StudioConfigExport;
+    expect(StudioConfigExportSchema.safeParse(exportedJson).success).toBe(true);
+    expect(exportedJson.format).toBe(CONFIG_EXPORT_FORMAT);
+    expect(exportedJson.version).toBe(CONFIG_SCHEMA_VERSION);
+    expect(exportedJson.speakers).toHaveLength(2);
+    expect(
+      exportedJson.speakers.find((s) => s.id === firstSpeakerId),
+    ).toMatchObject({
+      name: "Keynote Host",
+      wordsPerMinute: 145,
+      display: expect.objectContaining({
+        fontFamily: "hyperlegible",
+        fontSizePx: 50,
+      }),
+    });
+    expect(
+      exportedJson.speakers.find((s) => s.id === speakerBId),
+    ).toMatchObject({
+      name: "Speaker B",
+      wordsPerMinute: 115,
+      display: expect.objectContaining({
+        fontFamily: "cjk-sans",
+        fontSizePx: 60,
+        lineHeight: 1.8,
+        theme: "amber-contrast",
+      }),
+    });
+
+    // Switch back to first speaker via WebSocket speaker:select
+    display.send({ type: "speaker:select", speakerId: firstSpeakerId });
+    const switchedSnap = await display.waitForSnapshot(
+      (s) =>
+        s.activeSpeakerId === firstSpeakerId &&
+        s.playback.wordsPerMinute === 145 &&
+        s.display.fontFamily === "hyperlegible",
+    );
+    expect(switchedSnap.display.fontSizePx).toBe(50);
+
+    // Delete Speaker B and verify import restores both speakers & broadcasts to display
+    const delRes = await fetch(
+      `${baseUrl}/api/speakers/${encodeURIComponent(speakerBId)}`,
+      { method: "DELETE" },
+    );
+    expect(delRes.status).toBe(200);
+
+    // Reject invalid import payload cleanly
+    const badImportRes = await fetch(`${baseUrl}/api/config/import`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ invalid: true }),
+    });
+    expect(badImportRes.status).toBe(400);
+
+    // Import exported config back
+    const importRes = await fetch(`${baseUrl}/api/config/import`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(exportedJson),
+    });
+    expect(importRes.status).toBe(200);
+
+    const restoredSnap = await display.waitForSnapshot(
+      (s) =>
+        s.speakers.length === 2 &&
+        s.activeSpeakerId === speakerBId &&
+        s.playback.wordsPerMinute === 115 &&
+        s.display.fontFamily === "cjk-sans",
+    );
+    expect(restoredSnap.display.theme).toBe("amber-contrast");
+
     display.close();
   });
 });

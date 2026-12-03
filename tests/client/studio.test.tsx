@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { StudioWorkspace } from "../../src/client/components/StudioPage.js";
@@ -7,19 +7,44 @@ import type { TeleprompterClientApi } from "../../src/client/hooks/useTeleprompt
 import {
   createDefaultPlaybackState,
   createStarterDrafts,
+  createStarterSpeakers,
   DEFAULT_DISPLAY_SETTINGS,
 } from "../../src/shared/defaults.js";
-import type { TeleprompterSnapshot } from "../../src/shared/protocol.js";
+import {
+  CONFIG_EXPORT_FORMAT,
+  CONFIG_SCHEMA_VERSION,
+  type StudioConfigExport,
+  type TeleprompterSnapshot,
+} from "../../src/shared/protocol.js";
 
 function createMockClient(
   overrides: Partial<TeleprompterClientApi> = {},
 ): TeleprompterClientApi {
-  const drafts = createStarterDrafts("2026-12-03T00:00:00.000Z");
+  const nowIso = "2026-12-03T00:00:00.000Z";
+  const drafts = createStarterDrafts(nowIso);
+  const speakers = [
+    ...createStarterSpeakers(nowIso),
+    {
+      id: "speaker-guest",
+      name: "Guest Speaker",
+      wordsPerMinute: 118,
+      display: {
+        ...DEFAULT_DISPLAY_SETTINGS,
+        fontFamily: "cjk-sans" as const,
+        fontSizePx: 52,
+        theme: "amber-contrast" as const,
+      },
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
   const snapshot: TeleprompterSnapshot = {
     activeDraftId: drafts[0]!.id,
+    activeSpeakerId: speakers[0]!.id,
     liveTitle: drafts[0]!.title,
     liveContent: drafts[0]!.content,
     drafts,
+    speakers,
     playback: createDefaultPlaybackState(Date.now()),
     display: { ...DEFAULT_DISPLAY_SETTINGS },
     clients: [
@@ -27,10 +52,20 @@ function createMockClient(
         id: "c1",
         role: "controller",
         name: "Studio Laptop",
-        connectedAt: "2026-12-03T00:00:00.000Z",
+        connectedAt: nowIso,
       },
     ],
     serverTimeMs: Date.now(),
+  };
+
+  const sampleExport: StudioConfigExport = {
+    format: CONFIG_EXPORT_FORMAT,
+    version: CONFIG_SCHEMA_VERSION,
+    exportedAt: nowIso,
+    activeSpeakerId: snapshot.activeSpeakerId,
+    activeDraftId: snapshot.activeDraftId,
+    speakers: snapshot.speakers,
+    drafts: snapshot.drafts,
   };
 
   return {
@@ -50,6 +85,13 @@ function createMockClient(
     saveDraft: vi.fn(async () => undefined),
     saveDraftCopy: vi.fn(async () => undefined),
     deleteDraft: vi.fn(async () => undefined),
+    assignDraftSpeaker: vi.fn(async () => undefined),
+    selectSpeaker: vi.fn(async () => undefined),
+    createSpeaker: vi.fn(async () => undefined),
+    updateSpeaker: vi.fn(async () => undefined),
+    deleteSpeaker: vi.fn(async () => undefined),
+    exportConfig: vi.fn(async () => sampleExport),
+    importConfig: vi.fn(async () => undefined),
     ...overrides,
   };
 }
@@ -149,5 +191,129 @@ describe("StudioWorkspace UI", () => {
     expect(client.setPlayback).toHaveBeenCalledWith(
       expect.objectContaining({ wordsPerMinute: expect.any(Number) }),
     );
+  });
+
+  it("manages speakers (select, add, duplicate, rename, assign to draft) and exports/imports configuration", async () => {
+    const user = userEvent.setup();
+    const client = createMockClient();
+
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    const createObjectUrlSpy = vi.fn(() => "blob:mock-config");
+    const revokeObjectUrlSpy = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      writable: true,
+      value: createObjectUrlSpy,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      writable: true,
+      value: revokeObjectUrlSpy,
+    });
+    const anchorClickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
+
+    try {
+      render(<StudioWorkspace client={client} />);
+
+      // Select another speaker
+      const speakerSelect = screen.getByLabelText("Select speaker");
+      await user.selectOptions(speakerSelect, "speaker-guest");
+      expect(client.selectSpeaker).toHaveBeenCalledWith("speaker-guest");
+
+      // Add a new speaker
+      await user.click(screen.getByRole("button", { name: "New speaker" }));
+      const speakerNameInput = screen.getByLabelText(/New speaker name/i);
+      await user.clear(speakerNameInput);
+      await user.type(speakerNameInput, "Dr. Rivera");
+      await user.click(screen.getByRole("button", { name: /^Add$/i }));
+      expect(client.createSpeaker).toHaveBeenCalledWith({
+        name: "Dr. Rivera",
+        selectImmediately: true,
+      });
+
+      // Duplicate active speaker settings
+      await user.click(
+        screen.getByRole("button", { name: "Duplicate speaker" }),
+      );
+      const dupInput = screen.getByRole("textbox", {
+        name: /Duplicate speaker/i,
+      });
+      await user.clear(dupInput);
+      await user.type(dupInput, "Host Backup");
+      await user.click(screen.getByRole("button", { name: /^Duplicate$/i }));
+      expect(client.createSpeaker).toHaveBeenCalledWith({
+        name: "Host Backup",
+        copyFromSpeakerId: client.snapshot!.activeSpeakerId,
+        selectImmediately: true,
+      });
+
+      // Rename active speaker
+      await user.click(screen.getByRole("button", { name: "Rename speaker" }));
+      const renameInput = screen.getByRole("textbox", {
+        name: /Rename speaker/i,
+      });
+      await user.clear(renameInput);
+      await user.type(renameInput, "Lead Anchor");
+      await user.click(screen.getByRole("button", { name: /^Save$/i }));
+      expect(client.updateSpeaker).toHaveBeenCalledWith(
+        client.snapshot!.activeSpeakerId,
+        { name: "Lead Anchor" },
+      );
+
+      // Assign speaker to active draft
+      const draftSpeakerSelect = screen.getByLabelText(
+        "Assign speaker to draft",
+      );
+      await user.selectOptions(draftSpeakerSelect, "speaker-guest");
+      expect(client.assignDraftSpeaker).toHaveBeenCalledWith(
+        client.snapshot!.activeDraftId,
+        "speaker-guest",
+      );
+
+      // Export all configuration to a JSON file
+      await user.click(
+        screen.getByRole("button", { name: "Export configuration" }),
+      );
+      await waitFor(() => {
+        expect(client.exportConfig).toHaveBeenCalledTimes(1);
+      });
+      expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
+      expect(anchorClickSpy).toHaveBeenCalledTimes(1);
+      expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:mock-config");
+
+      // Import configuration from JSON file
+      const fileInput = screen.getByLabelText(
+        "Import configuration file",
+      ) as HTMLInputElement;
+      const payload = await (client.exportConfig as ReturnType<typeof vi.fn>)
+        .mock.results[0]!.value;
+      const jsonFile = new File(
+        [JSON.stringify(payload)],
+        "lan-teleprompter-config-2026-12-03.json",
+        { type: "application/json" },
+      );
+      Object.defineProperty(jsonFile, "text", {
+        value: async () => JSON.stringify(payload),
+      });
+      fireEvent.change(fileInput, { target: { files: [jsonFile] } });
+      await waitFor(() => {
+        expect(client.importConfig).toHaveBeenCalledWith(payload);
+      });
+    } finally {
+      Object.defineProperty(URL, "createObjectURL", {
+        configurable: true,
+        writable: true,
+        value: originalCreateObjectURL,
+      });
+      Object.defineProperty(URL, "revokeObjectURL", {
+        configurable: true,
+        writable: true,
+        value: originalRevokeObjectURL,
+      });
+      anchorClickSpy.mockRestore();
+    }
   });
 });

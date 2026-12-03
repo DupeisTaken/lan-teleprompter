@@ -4,15 +4,22 @@ import {
   type ClientMessage,
   type ClientRole,
   type DisplaySettingsPatch,
+  type StudioConfigExport,
   type TeleprompterSnapshot,
 } from "../../shared/protocol.js";
 import {
   copyDraftApi,
   createDraftApi,
+  createSpeakerApi,
   deleteDraftApi,
+  deleteSpeakerApi,
+  exportConfigApi,
   fetchInitialState,
+  importConfigApi,
   selectDraftApi,
+  selectSpeakerApi,
   updateDraftApi,
+  updateSpeakerApi,
 } from "../lib/api.js";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting";
@@ -52,6 +59,20 @@ export interface TeleprompterClientApi {
     options?: { title?: string; content?: string; selectImmediately?: boolean },
   ) => Promise<void>;
   deleteDraft: (id: string) => Promise<void>;
+  assignDraftSpeaker: (
+    draftId: string,
+    speakerId: string | null,
+  ) => Promise<void>;
+  selectSpeaker: (speakerId: string) => Promise<void>;
+  createSpeaker: (input: {
+    name: string;
+    copyFromSpeakerId?: string;
+    selectImmediately?: boolean;
+  }) => Promise<void>;
+  updateSpeaker: (id: string, patch: { name?: string }) => Promise<void>;
+  deleteSpeaker: (id: string) => Promise<void>;
+  exportConfig: () => Promise<StudioConfigExport>;
+  importConfig: (config: unknown) => Promise<void>;
 }
 
 export function useTeleprompterClient(role: ClientRole): TeleprompterClientApi {
@@ -278,6 +299,56 @@ export function useTeleprompterClient(role: ClientRole): TeleprompterClientApi {
     setSnapshot(result.snapshot);
   }, []);
 
+  const assignDraftSpeaker = useCallback(
+    async (draftId: string, speakerId: string | null) => {
+      const result = await updateDraftApi(draftId, { speakerId });
+      setSnapshot(result.snapshot);
+    },
+    [],
+  );
+
+  const selectSpeaker = useCallback(async (speakerId: string) => {
+    const result = await selectSpeakerApi(speakerId);
+    setSnapshot(result.snapshot);
+  }, []);
+
+  const createSpeaker = useCallback(
+    async (input: {
+      name: string;
+      copyFromSpeakerId?: string;
+      selectImmediately?: boolean;
+    }) => {
+      const result = await createSpeakerApi({
+        selectImmediately: true,
+        ...input,
+      });
+      setSnapshot(result.snapshot);
+    },
+    [],
+  );
+
+  const updateSpeaker = useCallback(
+    async (id: string, patch: { name?: string }) => {
+      const result = await updateSpeakerApi(id, patch);
+      setSnapshot(result.snapshot);
+    },
+    [],
+  );
+
+  const deleteSpeaker = useCallback(async (id: string) => {
+    const result = await deleteSpeakerApi(id);
+    setSnapshot(result.snapshot);
+  }, []);
+
+  const exportConfig = useCallback(async () => {
+    return await exportConfigApi();
+  }, []);
+
+  const importConfig = useCallback(async (config: unknown) => {
+    const result = await importConfigApi(config);
+    setSnapshot(result.snapshot);
+  }, []);
+
   return {
     snapshot,
     status,
@@ -295,5 +366,12 @@ export function useTeleprompterClient(role: ClientRole): TeleprompterClientApi {
     saveDraft,
     saveDraftCopy,
     deleteDraft,
+    assignDraftSpeaker,
+    selectSpeaker,
+    createSpeaker,
+    updateSpeaker,
+    deleteSpeaker,
+    exportConfig,
+    importConfig,
   };
 }
