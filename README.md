@@ -15,7 +15,26 @@ Real-time LAN-controlled teleprompter studio built as a single-package TypeScrip
 
 ## Quick start
 
-Requires Node.js 22+ (matching CI).
+### 1. Standalone download (no Git or Node.js required)
+
+Download the archive for Windows, macOS, or Linux from [GitHub Releases](https://github.com/DupeisTaken/lan-teleprompter/releases), extract it, and run `lan-teleprompter.exe` (Windows) or `./lan-teleprompter` (macOS/Linux). The server starts with all Studio assets and offline fonts bundled inside, automatically picks a free port if `3000` is busy, and opens `http://localhost:3000/` in your default browser.
+
+### 2. Run via CLI (`npx`, requires Node.js 22+)
+
+```bash
+npx lan-teleprompter
+```
+
+Or install globally once:
+
+```bash
+npm install -g lan-teleprompter
+lan-teleprompter
+```
+
+### 3. Run from source (development / contributing)
+
+Requires Node.js 22+ (matching CI):
 
 ```bash
 npm ci
@@ -37,11 +56,22 @@ npm run build
 npm start
 ```
 
-Environment variables:
+To build a single-file standalone executable for your current OS/architecture:
 
-- `PORT` — HTTP/WebSocket listen port (default `3000`)
-- `HOST` — Network interface bind address (default `0.0.0.0`)
-- `DATA_FILE` — Path to the persisted JSON store (default `data/studio-state.json`)
+```bash
+npm run build:standalone
+```
+
+### CLI options & environment variables
+
+| CLI flag             | Env variable   | Default                                                      | Purpose                                                                    |
+| -------------------- | -------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `-p, --port <num>`   | `PORT`         | `3000` (auto-increments `3001–3010` if busy when unset)      | HTTP/WebSocket listen port                                                 |
+| `-H, --host <addr>`  | `HOST`         | `0.0.0.0`                                                    | Network interface bind address (`127.0.0.1` for local-only)                |
+| `-d, --data <path>`  | `DATA_FILE`    | OS user-data dir (or `data/studio-state.json` in a checkout) | Path to persisted drafts and display settings                              |
+| `--open / --no-open` | `OPEN_BROWSER` | Auto-open in interactive terminals (off in CI)               | Open Studio in your default browser on startup (`NO_OPEN=1` also disables) |
+| `-v, --version`      | —              | —                                                            | Print version and exit                                                     |
+| `-h, --help`         | —              | —                                                            | Show CLI help and exit                                                     |
 
 ## Documentation
 

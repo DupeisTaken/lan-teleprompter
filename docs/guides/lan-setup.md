@@ -6,13 +6,40 @@ speaking speed, and troubleshooting common LAN issues.
 
 ## Starting the host server
 
+Choose whichever launch method best fits your machine:
+
+### Option 1: Standalone executable (no Git or Node.js required)
+
+1. Download the release archive for your platform (`win32-x64.zip`, `darwin-arm64.tar.gz`, `darwin-x64.tar.gz`, `linux-x64.tar.gz`, or `linux-arm64.tar.gz`) from [GitHub Releases](https://github.com/DupeisTaken/lan-teleprompter/releases).
+2. Extract the archive and launch `lan-teleprompter.exe` (Windows) or `./lan-teleprompter` (macOS/Linux).
+3. The server starts with the Studio UI and offline fonts embedded inside the executable, automatically tries ports `3000–3010` if `3000` is busy, prints all discovered LAN URLs, and opens `http://localhost:<port>/` in your default browser.
+
+> **First-run OS prompts:** Release binaries are currently unsigned. On Windows SmartScreen, choose **More info → Run anyway**. On macOS Gatekeeper, right-click the binary and choose **Open** (or remove the quarantine attribute with `xattr -d com.apple.quarantine ./lan-teleprompter`).
+
+### Option 2: CLI via `npx` or global install (requires Node.js 22+)
+
+Run directly with no Git clone:
+
+```bash
+npx lan-teleprompter
+```
+
+Or install once globally:
+
+```bash
+npm install -g lan-teleprompter
+lan-teleprompter
+```
+
+### Option 3: Running from source
+
 Install dependencies once with Node.js 22+:
 
 ```bash
 npm ci
 ```
 
-### Production mode (recommended for live sessions)
+#### Production mode (recommended for live sessions from source)
 
 Build and launch the single-port server:
 
@@ -27,11 +54,11 @@ npm run build
 npm start
 ```
 
-By default, the server binds to `0.0.0.0:3000` and serves both the Studio UI
-(`/`), the Fullscreen Display (`/display`), the REST API (`/api/*`), and the
-WebSocket hub (`/ws`) on the same port.
+By default, the server binds to `0.0.0.0:3000` and serves the Studio UI (`/`),
+the Fullscreen Display (`/display`), the REST API (`/api/*`), and the WebSocket
+hub (`/ws`) on the same port.
 
-### Development mode
+#### Development mode
 
 ```bash
 npm run dev
@@ -43,16 +70,27 @@ Development mode starts two concurrent processes:
 - **Vite dev server** on `http://0.0.0.0:5173` (`npm run dev:client`), proxying
   `/api` and `/ws` to `127.0.0.1:3000`.
 
-### Environment variables
+### CLI options and environment variables
 
-| Variable    | Default                  | Purpose                                                                           |
-| ----------- | ------------------------ | --------------------------------------------------------------------------------- |
-| `PORT`      | `3000`                   | TCP port for HTTP and WebSocket connections                                       |
-| `HOST`      | `0.0.0.0`                | Bind interface (`0.0.0.0` exposes LAN access; `127.0.0.1` restricts to localhost) |
-| `DATA_FILE` | `data/studio-state.json` | Path to the persisted speech drafts, WPM, and display state                       |
+| CLI flag             | Environment variable | Default                                                      | Purpose                                                                             |
+| -------------------- | -------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `-p, --port <num>`   | `PORT`               | `3000` (falls back to `3001–3010` when unspecified & busy)   | TCP port for HTTP and WebSocket connections                                         |
+| `-H, --host <addr>`  | `HOST`               | `0.0.0.0`                                                    | Bind interface (`0.0.0.0` exposes LAN access; `127.0.0.1` restricts to localhost)   |
+| `-d, --data <path>`  | `DATA_FILE`          | OS user-data directory (or `data/studio-state.json` in repo) | Path to the persisted speech drafts, WPM, and display state                         |
+| `--open / --no-open` | `OPEN_BROWSER`       | Auto-open in interactive terminals (`false` in CI)           | Open Studio in the default browser on startup (`NO_OPEN=1` also disables auto-open) |
+| `-v, --version`      | —                    | —                                                            | Print application version and exit                                                  |
+| `-h, --help`         | —                    | —                                                            | Print CLI usage help and exit                                                       |
 
-On startup, the server prints both localhost URLs and every discovered non-internal
-IPv4 LAN address to the terminal.
+When run as a standalone executable or global CLI without `--data` / `DATA_FILE`,
+drafts and display settings are saved in the standard OS user-data directory so
+updating the app preserves your scripts:
+
+- **Windows**: `%LOCALAPPDATA%\lan-teleprompter\studio-state.json`
+- **macOS**: `~/Library/Application Support/lan-teleprompter/studio-state.json`
+- **Linux**: `${XDG_DATA_HOME:-~/.local/share}/lan-teleprompter/studio-state.json`
+
+On startup, the server prints the active data file path, localhost URLs, and
+every discovered non-internal IPv4 LAN address to the terminal.
 
 ## Connecting LAN devices
 

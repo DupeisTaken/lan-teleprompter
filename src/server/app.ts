@@ -11,6 +11,11 @@ import {
   UpdateDraftInputSchema,
   UpdateSpeakerInputSchema,
 } from "../shared/protocol.js";
+import {
+  loadEmbeddedSeaAssets,
+  resolveClientDistDir,
+  type EmbeddedClientAsset,
+} from "./assets.js";
 import { getLanNetworkInfo } from "./network.js";
 import { TeleprompterStore } from "./store.js";
 import { TeleprompterHub } from "./ws.js";
@@ -20,6 +25,7 @@ export interface CreateServerOptions {
   port?: number;
   host?: string;
   clientDistDir?: string;
+  embeddedAssets?: ReadonlyMap<string, EmbeddedClientAsset> | null;
 }
 
 export interface TeleprompterServerInstance {
@@ -28,7 +34,7 @@ export interface TeleprompterServerInstance {
   wss: WebSocketServer;
   store: TeleprompterStore;
   hub: TeleprompterHub;
-  start: () => Promise<{ port: number; host: string }>;
+  start: (listenPort?: number) => Promise<{ port: number; host: string }>;
   stop: () => Promise<void>;
 }
 
@@ -40,8 +46,13 @@ export async function createTeleprompterServer(
     path.resolve(process.cwd(), "data", "studio-state.json");
   const port = options.port ?? Number(process.env.PORT ?? 3000);
   const host = options.host ?? process.env.HOST ?? "0.0.0.0";
-  const clientDistDir =
-    options.clientDistDir ?? path.resolve(process.cwd(), "dist", "client");
+  const embeddedAssets =
+    options.embeddedAssets !== undefined
+      ? options.embeddedAssets
+      : options.clientDistDir
+        ? null
+        : loadEmbeddedSeaAssets();
+  const clientDistDir = resolveClientDistDir(options.clientDistDir);
 
   const store = new TeleprompterStore(dataFilePath);
   await store.load();
@@ -268,37 +279,98 @@ export async function createTeleprompterServer(
     res.json({ ok: true, snapshot: hub.getSnapshot() });
   });
 
-  const indexHtmlPath = path.join(clientDistDir, "index.html");
-  if (fs.existsSync(indexHtmlPath)) {
-    app.use(express.static(clientDistDir));
+  if (embeddedAssets && embeddedAssets.has("/index.html")) {
+    const indexAsset = embeddedAssets.get("/index.html")!;
     app.use((req, res, next) => {
       if (
-        req.method !== "GET" ||
+        (req.method !== "GET" && req.method !== "HEAD") ||
         req.path.startsWith("/api/") ||
         req.path === "/ws"
       ) {
         next();
         return;
       }
-      res.sendFile("index.html", { root: clientDistDir });
+
+      let decodedPath: string;
+      try {
+        decodedPath = decodeURIComponent(req.path);
+      } catch {
+        res.status(400).send("Bad Request");
+        return;
+      }
+
+      const lookupKey = decodedPath === "/" ? "/index.html" : decodedPath;
+      const directAsset = embeddedAssets.get(lookupKey);
+      if (directAsset) {
+        res.setHeader("Content-Type", directAsset.contentType);
+        res.setHeader("Cache-Control", directAsset.cacheControl);
+        res.setHeader("Content-Length", String(directAsset.content.length));
+        if (req.method === "HEAD") {
+          res.status(200).end();
+        } else {
+          res.status(200).send(directAsset.content);
+        }
+        return;
+      }
+
+      if (decodedPath.startsWith("/assets/")) {
+        res.status(404).send("Not Found");
+        return;
+      }
+
+      if (req.method === "GET" || req.method === "HEAD") {
+        res.setHeader("Content-Type", indexAsset.contentType);
+        res.setHeader("Cache-Control", indexAsset.cacheControl);
+        res.setHeader("Content-Length", String(indexAsset.content.length));
+        if (req.method === "HEAD") {
+          res.status(200).end();
+        } else {
+          res.status(200).send(indexAsset.content);
+        }
+        return;
+      }
+
+      next();
     });
+  } else {
+    const indexHtmlPath = path.join(clientDistDir, "index.html");
+    if (fs.existsSync(indexHtmlPath)) {
+      app.use(express.static(clientDistDir));
+      app.use((req, res, next) => {
+        if (
+          req.method !== "GET" ||
+          req.path.startsWith("/api/") ||
+          req.path === "/ws"
+        ) {
+          next();
+          return;
+        }
+        res.sendFile("index.html", { root: clientDistDir });
+      });
+    }
   }
 
   const httpServer = http.createServer(app);
   const wss = new WebSocketServer({ server: httpServer, path: "/ws" });
   hub.attach(wss);
 
-  const start = async () => {
+  const start = async (listenPort = port) => {
     await new Promise<void>((resolve, reject) => {
-      httpServer.once("error", reject);
-      httpServer.listen(port, host, () => {
-        httpServer.off("error", reject);
+      const onError = (err: Error) => {
+        httpServer.off("listening", onListening);
+        reject(err);
+      };
+      const onListening = () => {
+        httpServer.off("error", onError);
         const addr = httpServer.address();
         if (addr && typeof addr === "object") {
           boundPort = addr.port;
         }
         resolve();
-      });
+      };
+      httpServer.once("error", onError);
+      httpServer.once("listening", onListening);
+      httpServer.listen(listenPort, host);
     });
     return { port: boundPort, host };
   };
