@@ -25,7 +25,11 @@ export interface ControlPanelProps {
   onReset: () => void;
   onUpdateDisplay: (patch: DisplaySettingsPatch) => void;
   onSelectDraft: (draftId: string) => Promise<void>;
-  onCreateDraft: (title: string, content: string) => Promise<void>;
+  onCreateDraft: (
+    title: string,
+    content: string,
+    speakerId?: string | null,
+  ) => Promise<void>;
   onSaveDraft: (id: string, title: string, content: string) => Promise<void>;
   onSaveCopy: (
     sourceId: string,
@@ -170,6 +174,7 @@ export function ControlPanel({
             drafts={snapshot.drafts}
             speakers={snapshot.speakers}
             activeDraftId={snapshot.activeDraftId}
+            activeSpeakerId={snapshot.activeSpeakerId}
             liveTitle={snapshot.liveTitle}
             liveContent={snapshot.liveContent}
             wordsPerMinute={snapshot.playback.wordsPerMinute}

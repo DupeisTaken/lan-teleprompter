@@ -1,5 +1,5 @@
 import { Check, Copy, Pencil, Trash2, User, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SpeakerProfile } from "../../shared/protocol.js";
 import { getFontOption } from "../lib/fonts.js";
 
@@ -33,6 +33,14 @@ export function SpeakerBar({
   const [nameInput, setNameInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (dialogMode && nameInputRef.current) {
+      nameInputRef.current.focus();
+      nameInputRef.current.select();
+    }
+  }, [dialogMode]);
 
   const flash = (msg: string) => {
     setFeedback(msg);
@@ -205,6 +213,7 @@ export function SpeakerBar({
           </label>
           <div className="mt-1.5 flex items-center gap-1.5">
             <input
+              ref={nameInputRef}
               id="speaker-name-input"
               type="text"
               maxLength={80}

@@ -359,6 +359,65 @@ describe("LAN server HTTP + WebSocket synchronization", () => {
     );
     expect(restoredSnap.display.theme).toBe("amber-contrast");
 
+    // Link a draft to each speaker and verify selecting a speaker auto-switches the live draft & resets scroll
+    const draftARes = await fetch(`${baseUrl}/api/drafts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: "Host Opening Script",
+        content: "Good evening from Keynote Host.",
+        speakerId: firstSpeakerId,
+      }),
+    });
+    expect(draftARes.status).toBe(201);
+
+    const draftBRes = await fetch(`${baseUrl}/api/drafts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: "Speaker B Technical Cut",
+        content: "Deep dive from Speaker B.",
+        speakerId: speakerBId,
+      }),
+    });
+    expect(draftBRes.status).toBe(201);
+    await display.waitForSnapshot(
+      (s) => s.liveTitle === "Speaker B Technical Cut",
+    );
+
+    // Scroll partway down Speaker B's script before switching to Keynote Host
+    display.send({ type: "playback:seek", progress: 0.5 });
+    await display.waitForSnapshot(
+      (s) => Math.abs(s.playback.anchorProgress - 0.5) < 0.01,
+    );
+
+    // Selecting Keynote Host via REST auto-switches draft, live content, display settings, and resets scroll
+    const selectHostRes = await fetch(
+      `${baseUrl}/api/speakers/${encodeURIComponent(firstSpeakerId)}/select`,
+      { method: "POST" },
+    );
+    expect(selectHostRes.status).toBe(200);
+    const hostSwitchedSnap = await display.waitForSnapshot(
+      (s) =>
+        s.activeSpeakerId === firstSpeakerId &&
+        s.liveTitle === "Host Opening Script" &&
+        s.liveContent === "Good evening from Keynote Host." &&
+        s.playback.anchorProgress === 0,
+    );
+    expect(hostSwitchedSnap.playback.wordsPerMinute).toBe(145);
+    expect(hostSwitchedSnap.display.fontFamily).toBe("hyperlegible");
+
+    // Selecting Speaker B via WebSocket speaker:select also auto-switches back to Speaker B's draft
+    display.send({ type: "speaker:select", speakerId: speakerBId });
+    const wsSwitchedSnap = await display.waitForSnapshot(
+      (s) =>
+        s.activeSpeakerId === speakerBId &&
+        s.liveTitle === "Speaker B Technical Cut" &&
+        s.liveContent === "Deep dive from Speaker B.",
+    );
+    expect(wsSwitchedSnap.playback.wordsPerMinute).toBe(115);
+    expect(wsSwitchedSnap.display.theme).toBe("amber-contrast");
+
     display.close();
   });
 });

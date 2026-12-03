@@ -52,7 +52,11 @@ export interface TeleprompterClientApi {
   updateDisplay: (patch: DisplaySettingsPatch) => void;
   pushLiveScript: (draftId: string, title: string, content: string) => void;
   selectDraft: (draftId: string, resetScroll?: boolean) => Promise<void>;
-  createDraft: (title: string, content: string) => Promise<void>;
+  createDraft: (
+    title: string,
+    content: string,
+    speakerId?: string | null,
+  ) => Promise<void>;
   saveDraft: (id: string, title: string, content: string) => Promise<void>;
   saveDraftCopy: (
     sourceId: string,
@@ -262,14 +266,18 @@ export function useTeleprompterClient(role: ClientRole): TeleprompterClientApi {
     [],
   );
 
-  const createDraft = useCallback(async (title: string, content: string) => {
-    const result = await createDraftApi({
-      title,
-      content,
-      selectImmediately: true,
-    });
-    setSnapshot(result.snapshot);
-  }, []);
+  const createDraft = useCallback(
+    async (title: string, content: string, speakerId?: string | null) => {
+      const result = await createDraftApi({
+        title,
+        content,
+        selectImmediately: true,
+        ...(speakerId !== undefined ? { speakerId } : {}),
+      });
+      setSnapshot(result.snapshot);
+    },
+    [],
+  );
 
   const saveDraft = useCallback(
     async (id: string, title: string, content: string) => {
