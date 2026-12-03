@@ -19,20 +19,7 @@ Real-time LAN-controlled teleprompter studio built as a single-package TypeScrip
 
 Download the archive for Windows, macOS, or Linux from [GitHub Releases](https://github.com/DupeisTaken/lan-teleprompter/releases), extract it, and run `lan-teleprompter.exe` (Windows) or `./lan-teleprompter` (macOS/Linux). The server starts with all Studio assets and offline fonts bundled inside, automatically picks a free port if `3000` is busy, and opens `http://localhost:3000/` in your default browser.
 
-### 2. Run via CLI (`npx`, requires Node.js 22+)
-
-```bash
-npx lan-teleprompter
-```
-
-Or install globally once:
-
-```bash
-npm install -g lan-teleprompter
-lan-teleprompter
-```
-
-### 3. Run from source (development / contributing)
+### 2. Run from source (development / contributing)
 
 Requires Node.js 22+ (matching CI):
 

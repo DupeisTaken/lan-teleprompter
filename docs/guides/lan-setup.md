@@ -16,22 +16,7 @@ Choose whichever launch method best fits your machine:
 
 > **First-run OS prompts:** Release binaries are currently unsigned. On Windows SmartScreen, choose **More info → Run anyway**. On macOS Gatekeeper, right-click the binary and choose **Open** (or remove the quarantine attribute with `xattr -d com.apple.quarantine ./lan-teleprompter`).
 
-### Option 2: CLI via `npx` or global install (requires Node.js 22+)
-
-Run directly with no Git clone:
-
-```bash
-npx lan-teleprompter
-```
-
-Or install once globally:
-
-```bash
-npm install -g lan-teleprompter
-lan-teleprompter
-```
-
-### Option 3: Running from source
+### Option 2: Running from source
 
 Install dependencies once with Node.js 22+:
 
@@ -81,9 +66,9 @@ Development mode starts two concurrent processes:
 | `-v, --version`      | —                    | —                                                            | Print application version and exit                                                  |
 | `-h, --help`         | —                    | —                                                            | Print CLI usage help and exit                                                       |
 
-When run as a standalone executable or global CLI without `--data` / `DATA_FILE`,
-drafts and display settings are saved in the standard OS user-data directory so
-updating the app preserves your scripts:
+When run as a standalone executable without `--data` / `DATA_FILE`, drafts and
+display settings are saved in the standard OS user-data directory so updating
+the app preserves your scripts:
 
 - **Windows**: `%LOCALAPPDATA%\lan-teleprompter\studio-state.json`
 - **macOS**: `~/Library/Application Support/lan-teleprompter/studio-state.json`
