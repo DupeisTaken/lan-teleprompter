@@ -31,6 +31,27 @@ By default, the server binds to `0.0.0.0:3000` and serves both the Studio UI
 (`/`), the Fullscreen Display (`/display`), the REST API (`/api/*`), and the
 WebSocket hub (`/ws`) on the same port.
 
+### Double-click launch on macOS
+
+Double-click `start-macos.command` in Finder. It opens a Terminal window that:
+
+1. Finds Node.js 22+ (including nvm and Homebrew installs that Finder does not
+   load from shell profiles).
+2. Runs `npm ci` on first launch and `npm run build` whenever `src/`,
+   `index.html`, or `package.json` is newer than the last build.
+3. Seeds `data/studio-state.json` from a local preset when no studio data exists
+   yet: the file named by `PRESET`, or else the first `presets/*.json`. Existing
+   data is never overwritten.
+4. Starts the production server on `PORT` (default `3000`) and opens the Studio.
+   If the server is already running, it only opens the Studio.
+
+A preset is any file saved with **Export Config**. The `presets/` folder is
+ignored by git, so event scripts stay on the host machine.
+
+Close the Terminal window to stop the server. On a Mac that received the folder
+through AirDrop or a messaging app, the first launch may need **right-click →
+Open** to pass Gatekeeper.
+
 ### Development mode
 
 ```bash
