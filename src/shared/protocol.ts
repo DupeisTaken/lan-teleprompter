@@ -1,10 +1,20 @@
 import { z } from "zod";
+import {
+  ASPECT_RATIO_VALUES,
+  MAX_CUSTOM_ASPECT,
+  MAX_HORIZONTAL_PADDING_PCT,
+  MAX_LINE_HEIGHT,
+  MAX_LINES_PER_SCREEN,
+  MIN_CUSTOM_ASPECT,
+  MIN_HORIZONTAL_PADDING_PCT,
+  MIN_LINE_HEIGHT,
+  MIN_LINES_PER_SCREEN,
+  legacyFontSizePxToLinesPerScreen,
+} from "./display.js";
 
 export const MIN_WPM = 40;
 export const MAX_WPM = 320;
 export const DEFAULT_WPM = 135;
-export const MIN_FONT_SIZE_PX = 24;
-export const MAX_FONT_SIZE_PX = 110;
 export const MIN_FADE_DEPTH_PCT = 0;
 export const MAX_FADE_DEPTH_PCT = 42;
 export const CONFIG_EXPORT_FORMAT = "lan-teleprompter-config" as const;
@@ -44,10 +54,45 @@ export const TextDirectionSchema = z.enum(["auto", "ltr", "rtl"]);
 
 export type TextDirection = z.infer<typeof TextDirectionSchema>;
 
-export const DisplaySettingsSchema = z.object({
-  fontSizePx: z.number().min(MIN_FONT_SIZE_PX).max(MAX_FONT_SIZE_PX),
-  lineHeight: z.number().min(1.15).max(2.2),
-  horizontalPaddingPct: z.number().min(4).max(28),
+export const AspectRatioSchema = z.enum(ASPECT_RATIO_VALUES);
+
+export type AspectRatio = z.infer<typeof AspectRatioSchema>;
+
+function migrateLegacyDisplaySettings(raw: unknown): unknown {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return raw;
+  }
+  const obj = raw as Record<string, unknown>;
+  if (
+    obj.linesPerScreen === undefined &&
+    typeof obj.fontSizePx === "number" &&
+    Number.isFinite(obj.fontSizePx)
+  ) {
+    const lineHeight =
+      typeof obj.lineHeight === "number" && Number.isFinite(obj.lineHeight)
+        ? obj.lineHeight
+        : 1.55;
+    return {
+      ...obj,
+      linesPerScreen: legacyFontSizePxToLinesPerScreen(
+        obj.fontSizePx,
+        lineHeight,
+      ),
+    };
+  }
+  return raw;
+}
+
+const DisplaySettingsBaseSchema = z.object({
+  linesPerScreen: z
+    .number()
+    .min(MIN_LINES_PER_SCREEN)
+    .max(MAX_LINES_PER_SCREEN),
+  lineHeight: z.number().min(MIN_LINE_HEIGHT).max(MAX_LINE_HEIGHT),
+  horizontalPaddingPct: z
+    .number()
+    .min(MIN_HORIZONTAL_PADDING_PCT)
+    .max(MAX_HORIZONTAL_PADDING_PCT),
   fadeDepthPct: z.number().min(MIN_FADE_DEPTH_PCT).max(MAX_FADE_DEPTH_PCT),
   mirrorHorizontal: z.boolean(),
   mirrorVertical: z.boolean(),
@@ -56,11 +101,27 @@ export const DisplaySettingsSchema = z.object({
   theme: DisplayThemeSchema,
   fontFamily: FontFamilySchema.default("system-sans"),
   textDirection: TextDirectionSchema.default("auto"),
+  aspectRatio: AspectRatioSchema.default("16:9"),
+  customAspectWidth: z
+    .number()
+    .min(MIN_CUSTOM_ASPECT)
+    .max(MAX_CUSTOM_ASPECT)
+    .default(16),
+  customAspectHeight: z
+    .number()
+    .min(MIN_CUSTOM_ASPECT)
+    .max(MAX_CUSTOM_ASPECT)
+    .default(9),
 });
 
-export type DisplaySettings = z.infer<typeof DisplaySettingsSchema>;
+export const DisplaySettingsSchema = z.preprocess(
+  migrateLegacyDisplaySettings,
+  DisplaySettingsBaseSchema,
+);
 
-export const DisplaySettingsPatchSchema = DisplaySettingsSchema.partial();
+export type DisplaySettings = z.infer<typeof DisplaySettingsBaseSchema>;
+
+export const DisplaySettingsPatchSchema = DisplaySettingsBaseSchema.partial();
 
 export type DisplaySettingsPatch = z.infer<typeof DisplaySettingsPatchSchema>;
 

@@ -9,6 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from "react";
+import { computeFontSizePx } from "../../shared/display.js";
 import { clampProgress } from "../../shared/playback.js";
 import type { DisplaySettings, DisplayTheme } from "../../shared/protocol.js";
 import { getFontOption } from "../lib/fonts.js";
@@ -52,8 +53,16 @@ export interface TeleprompterCanvasProps {
   progress: number;
   isPlaying: boolean;
   manualMode: boolean;
-  /** Scales typography subtly when rendered in a narrower preview container */
-  previewScale?: number;
+  /**
+   * Optional fixed virtual stage dimensions (e.g. 1920x1080 for WYSIWYG Studio mini preview).
+   * When omitted (e.g. fullscreen /display), the canvas measures its actual viewport.
+   */
+  virtualWidth?: number;
+  virtualHeight?: number;
+  /**
+   * Visual scale applied by an ancestor CSS transform so pointer dragging matches cursor distance.
+   */
+  interactionScale?: number;
   onManualSeek?: (progress: number) => void;
   className?: string;
 }
@@ -64,7 +73,9 @@ export function TeleprompterCanvas({
   progress,
   isPlaying,
   manualMode,
-  previewScale = 1,
+  virtualWidth,
+  virtualHeight,
+  interactionScale = 1,
   onManualSeek,
   className = "",
 }: TeleprompterCanvasProps) {
@@ -72,7 +83,8 @@ export function TeleprompterCanvas({
   const textRef = useRef<HTMLDivElement | null>(null);
 
   const [metrics, setMetrics] = useState({
-    viewportHeight: 500,
+    viewportWidth: virtualWidth ?? 1280,
+    viewportHeight: virtualHeight ?? 720,
     textHeight: 900,
   });
   const [dragProgress, setDragProgress] = useState<number | null>(null);
@@ -92,22 +104,29 @@ export function TeleprompterCanvas({
     const viewport = viewportRef.current;
     const text = textRef.current;
     if (!viewport || !text) return;
+    const measuredWidth =
+      virtualWidth ?? (viewport.clientWidth > 0 ? viewport.clientWidth : 1280);
+    const measuredHeight =
+      virtualHeight ??
+      (viewport.clientHeight > 0 ? viewport.clientHeight : 720);
     setMetrics({
-      viewportHeight: Math.max(160, viewport.clientHeight),
+      viewportWidth: Math.max(160, measuredWidth),
+      viewportHeight: Math.max(160, measuredHeight),
       textHeight: Math.max(1, text.scrollHeight),
     });
-  }, []);
+  }, [virtualHeight, virtualWidth]);
 
   useLayoutEffect(() => {
     measure();
   }, [
     measure,
     content,
-    display.fontSizePx,
+    display.linesPerScreen,
     display.lineHeight,
     display.horizontalPaddingPct,
     display.fontFamily,
-    previewScale,
+    virtualWidth,
+    virtualHeight,
   ]);
 
   useEffect(() => {
@@ -129,24 +148,39 @@ export function TeleprompterCanvas({
     };
   }, []);
 
+  const stageWidth = virtualWidth ?? metrics.viewportWidth;
+  const stageHeight = virtualHeight ?? metrics.viewportHeight;
+
   const effectiveProgress = dragProgress ?? progress;
-  const effectiveFontSize = Math.max(
-    18,
-    Math.round(display.fontSizePx * previewScale),
+  const effectiveFontSize = computeFontSizePx(
+    stageHeight,
+    display.linesPerScreen,
+    display.lineHeight,
   );
   const lineHeightPx = effectiveFontSize * display.lineHeight;
 
   // Align the vertical midpoint of line 1 directly with the side anchors at progress = 0,
   // and the vertical midpoint of the final line directly with the side anchors at progress = 1.
-  const anchorY =
-    (metrics.viewportHeight * display.readingGuideOffsetPct) / 100;
+  const anchorY = (stageHeight * display.readingGuideOffsetPct) / 100;
   const topSpacerPx = Math.max(0, Math.round(anchorY - lineHeightPx / 2));
   const bottomSpacerPx = Math.max(
     0,
-    Math.round(metrics.viewportHeight - anchorY - lineHeightPx / 2),
+    Math.round(stageHeight - anchorY - lineHeightPx / 2),
   );
   const maxScrollPx = Math.max(120, metrics.textHeight - lineHeightPx);
   const translateY = -(effectiveProgress * maxScrollPx);
+
+  const minStageDim = Math.min(stageWidth, stageHeight);
+  const anchorHeightPx = Math.round(
+    Math.min(34, Math.max(12, minStageDim * 0.025)),
+  );
+  const anchorWidthPx = Math.round(anchorHeightPx * 0.8);
+  const anchorInsetPx = Math.round(
+    Math.min(18, Math.max(6, minStageDim * 0.008)),
+  );
+  const manualBadgeFontPx = Math.round(
+    Math.min(20, Math.max(10, stageHeight * 0.015)),
+  );
 
   const theme = THEME_STYLES[display.theme];
   const fontOption = getFontOption(display.fontFamily);
@@ -240,7 +274,8 @@ export function TeleprompterCanvas({
       if (!drag || drag.pointerId !== event.pointerId || !onManualSeek) return;
 
       const direction = display.mirrorVertical ? -1 : 1;
-      const deltaY = (drag.startY - event.clientY) * direction;
+      const safeScale = Math.max(0.05, interactionScale);
+      const deltaY = ((drag.startY - event.clientY) * direction) / safeScale;
       const next = clampProgress(
         drag.startProgress + deltaY / Math.max(240, maxScrollPx),
       );
@@ -252,7 +287,7 @@ export function TeleprompterCanvas({
         onManualSeek(next);
       }
     },
-    [display.mirrorVertical, maxScrollPx, onManualSeek],
+    [display.mirrorVertical, interactionScale, maxScrollPx, onManualSeek],
   );
 
   const endPointerDrag = useCallback(
@@ -283,6 +318,7 @@ export function TeleprompterCanvas({
       data-testid="teleprompter-canvas"
       data-fade-depth={display.fadeDepthPct}
       data-font-family={display.fontFamily}
+      data-lines-per-screen={display.linesPerScreen}
       onScroll={(e) => {
         if (e.currentTarget.scrollTop !== 0) {
           e.currentTarget.scrollTop = 0;
@@ -298,35 +334,35 @@ export function TeleprompterCanvas({
       } ${className}`}
       aria-label="Teleprompter live text display"
     >
-      {/* Side reading anchors only — no background shade over text */}
+      {/* Side reading anchors only — scaled proportionally so they stay visible from stage distance */}
       {display.showReadingGuide && (
         <div
           aria-hidden="true"
           data-testid="teleprompter-side-anchors"
-          className="pointer-events-none absolute inset-x-0 z-20 flex items-center justify-between px-2.5"
+          className="pointer-events-none absolute inset-x-0 z-20 flex items-center justify-between"
           style={{
             top: `${display.readingGuideOffsetPct}%`,
             transform: "translateY(-50%)",
+            paddingLeft: `${anchorInsetPx}px`,
+            paddingRight: `${anchorInsetPx}px`,
           }}
         >
-          <div className={`flex items-center gap-1 ${theme.anchor}`}>
+          <div className={`flex items-center ${theme.anchor}`}>
             <svg
-              width="10"
-              height="12"
+              width={anchorWidthPx}
+              height={anchorHeightPx}
               viewBox="0 0 10 12"
               fill="currentColor"
               aria-hidden="true"
             >
               <path d="M0 1L10 6L0 11V1Z" />
             </svg>
-            <span className="h-[1.5px] w-2.5 bg-current opacity-55" />
           </div>
 
-          <div className={`flex items-center gap-1 ${theme.anchor}`}>
-            <span className="h-[1.5px] w-2.5 bg-current opacity-55" />
+          <div className={`flex items-center ${theme.anchor}`}>
             <svg
-              width="10"
-              height="12"
+              width={anchorWidthPx}
+              height={anchorHeightPx}
               viewBox="0 0 10 12"
               fill="currentColor"
               aria-hidden="true"
@@ -359,18 +395,19 @@ export function TeleprompterCanvas({
         >
           <div
             ref={textRef}
+            data-testid="teleprompter-text-column"
             dir={display.textDirection}
             style={{
               fontFamily: fontOption.cssFamily,
               fontWeight: fontOption.weight,
-              fontSize: `${effectiveFontSize}px`,
+              fontSize: `${effectiveFontSize.toFixed(2)}px`,
               lineHeight: display.lineHeight,
               lineBreak: display.fontFamily === "cjk-sans" ? "strict" : "auto",
               letterSpacing: fontOption.letterSpacing,
               fontOpticalSizing: "auto",
               fontKerning: "normal",
             }}
-            className={`mx-auto max-w-4xl font-normal break-words whitespace-pre-wrap ${theme.text}`}
+            className={`w-full break-words whitespace-pre-wrap ${theme.text}`}
           >
             {paragraphs.length === 0 ? (
               <p className={`italic ${theme.muted}`}>
@@ -414,7 +451,10 @@ export function TeleprompterCanvas({
       )}
 
       {manualMode && (
-        <div className="pointer-events-none absolute right-3 bottom-3 z-20 rounded border border-zinc-700 bg-[#121318]/90 px-2 py-0.5 font-mono text-[10px] tracking-wider text-zinc-300 uppercase">
+        <div
+          style={{ fontSize: `${manualBadgeFontPx}px` }}
+          className="pointer-events-none absolute right-4 bottom-4 z-20 rounded border border-zinc-700 bg-[#121318]/90 px-2.5 py-0.5 font-mono tracking-wider text-zinc-300 uppercase"
+        >
           Manual
         </div>
       )}

@@ -1,0 +1,182 @@
+export const REFERENCE_STAGE_HEIGHT = 1080;
+
+export const MIN_LINES_PER_SCREEN = 2;
+export const MAX_LINES_PER_SCREEN = 24;
+export const DEFAULT_LINES_PER_SCREEN = 6;
+
+export const MIN_LINE_HEIGHT = 1.05;
+export const MAX_LINE_HEIGHT = 2.2;
+
+export const MIN_HORIZONTAL_PADDING_PCT = 2;
+export const MAX_HORIZONTAL_PADDING_PCT = 28;
+
+export const MIN_CUSTOM_ASPECT = 1;
+export const MAX_CUSTOM_ASPECT = 10000;
+
+export const MIN_ASPECT_RATIO_VALUE = 0.35;
+export const MAX_ASPECT_RATIO_VALUE = 3.6;
+
+export const LINES_PER_SCREEN_PRESETS = [3, 4, 5, 6, 8, 12] as const;
+
+export const ASPECT_RATIO_VALUES = [
+  "16:9",
+  "16:10",
+  "4:3",
+  "21:9",
+  "9:16",
+  "3:4",
+  "custom",
+] as const;
+
+export type AspectRatioPreset = (typeof ASPECT_RATIO_VALUES)[number];
+
+export interface AspectRatioOption {
+  id: AspectRatioPreset;
+  label: string;
+  width?: number;
+  height?: number;
+  note: string;
+}
+
+export const ASPECT_RATIO_OPTIONS: readonly AspectRatioOption[] = [
+  { id: "16:9", label: "16:9", width: 16, height: 9, note: "Widescreen / TV" },
+  {
+    id: "16:10",
+    label: "16:10",
+    width: 16,
+    height: 10,
+    note: "Laptop / WUXGA",
+  },
+  { id: "4:3", label: "4:3", width: 4, height: 3, note: "iPad / Hood" },
+  { id: "21:9", label: "21:9", width: 21, height: 9, note: "Ultrawide" },
+  { id: "9:16", label: "9:16", width: 9, height: 16, note: "Vertical / Phone" },
+  { id: "3:4", label: "3:4", width: 3, height: 4, note: "Portrait Tablet" },
+  { id: "custom", label: "Custom", note: "Custom W : H" },
+] as const;
+
+export function clampLinesPerScreen(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_LINES_PER_SCREEN;
+  return Math.min(MAX_LINES_PER_SCREEN, Math.max(MIN_LINES_PER_SCREEN, value));
+}
+
+export function legacyFontSizePxToLinesPerScreen(
+  fontSizePx: number,
+  lineHeight = 1.55,
+): number {
+  if (!Number.isFinite(fontSizePx) || fontSizePx <= 0) {
+    return DEFAULT_LINES_PER_SCREEN;
+  }
+  const safeLineHeight =
+    Number.isFinite(lineHeight) && lineHeight > 0
+      ? Math.min(MAX_LINE_HEIGHT, Math.max(MIN_LINE_HEIGHT, lineHeight))
+      : 1.55;
+  const raw = REFERENCE_STAGE_HEIGHT / (fontSizePx * safeLineHeight);
+  const clamped = clampLinesPerScreen(raw);
+  return Math.round(clamped * 10) / 10;
+}
+
+export function computeFontSizePx(
+  stageHeightPx: number,
+  linesPerScreen: number,
+  lineHeight: number,
+): number {
+  const safeHeight =
+    Number.isFinite(stageHeightPx) && stageHeightPx > 0
+      ? stageHeightPx
+      : REFERENCE_STAGE_HEIGHT;
+  const safeLines = clampLinesPerScreen(linesPerScreen);
+  const safeLineHeight =
+    Number.isFinite(lineHeight) && lineHeight > 0
+      ? Math.min(MAX_LINE_HEIGHT, Math.max(MIN_LINE_HEIGHT, lineHeight))
+      : 1.35;
+  return Math.max(8, safeHeight / (safeLines * safeLineHeight));
+}
+
+export function resolveAspectRatioValue(
+  aspectRatio: AspectRatioPreset,
+  customAspectWidth = 16,
+  customAspectHeight = 9,
+): number {
+  const preset = ASPECT_RATIO_OPTIONS.find((item) => item.id === aspectRatio);
+  if (preset && preset.width && preset.height) {
+    return preset.width / preset.height;
+  }
+  const w =
+    Number.isFinite(customAspectWidth) && customAspectWidth > 0
+      ? customAspectWidth
+      : 16;
+  const h =
+    Number.isFinite(customAspectHeight) && customAspectHeight > 0
+      ? customAspectHeight
+      : 9;
+  const raw = w / h;
+  return Math.min(
+    MAX_ASPECT_RATIO_VALUE,
+    Math.max(MIN_ASPECT_RATIO_VALUE, raw),
+  );
+}
+
+export function formatAspectRatioLabel(
+  aspectRatio: AspectRatioPreset,
+  customAspectWidth = 16,
+  customAspectHeight = 9,
+): string {
+  if (aspectRatio !== "custom") return aspectRatio;
+  const w =
+    Number.isFinite(customAspectWidth) && customAspectWidth > 0
+      ? Math.round(customAspectWidth * 10) / 10
+      : 16;
+  const h =
+    Number.isFinite(customAspectHeight) && customAspectHeight > 0
+      ? Math.round(customAspectHeight * 10) / 10
+      : 9;
+  return `${w}:${h}`;
+}
+
+export function computeVirtualStageSize(
+  ratio: number,
+  referenceHeight = REFERENCE_STAGE_HEIGHT,
+): { width: number; height: number } {
+  const safeRatio =
+    Number.isFinite(ratio) && ratio > 0
+      ? Math.min(
+          MAX_ASPECT_RATIO_VALUE,
+          Math.max(MIN_ASPECT_RATIO_VALUE, ratio),
+        )
+      : 16 / 9;
+  const height = Math.max(160, Math.round(referenceHeight));
+  return {
+    width: Math.max(160, Math.round(height * safeRatio)),
+    height,
+  };
+}
+
+export function fitAspectBox(
+  containerWidth: number,
+  containerHeight: number,
+  ratio: number,
+): { width: number; height: number } {
+  if (
+    !Number.isFinite(containerWidth) ||
+    !Number.isFinite(containerHeight) ||
+    !Number.isFinite(ratio) ||
+    containerWidth <= 0 ||
+    containerHeight <= 0 ||
+    ratio <= 0
+  ) {
+    return { width: 0, height: 0 };
+  }
+
+  const containerRatio = containerWidth / containerHeight;
+  if (containerRatio > ratio) {
+    const height = containerHeight;
+    return { width: height * ratio, height };
+  }
+  const width = containerWidth;
+  return { width, height: width / ratio };
+}
+
+export function formatLinesPerScreen(linesPerScreen: number): string {
+  const rounded = Math.round(linesPerScreen * 100) / 100;
+  return String(rounded);
+}

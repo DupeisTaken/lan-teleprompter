@@ -126,6 +126,7 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
           }
           onReset={client.resetPlayback}
           onManualSeek={(next) => client.seekProgress(next)}
+          onUpdateDisplay={client.updateDisplay}
         />
       </main>
 

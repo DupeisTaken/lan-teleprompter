@@ -1,9 +1,22 @@
 import { FlipHorizontal2, FlipVertical2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  ASPECT_RATIO_OPTIONS,
+  LINES_PER_SCREEN_PRESETS,
+  MAX_CUSTOM_ASPECT,
+  MAX_HORIZONTAL_PADDING_PCT,
+  MAX_LINE_HEIGHT,
+  MAX_LINES_PER_SCREEN,
+  MIN_CUSTOM_ASPECT,
+  MIN_HORIZONTAL_PADDING_PCT,
+  MIN_LINE_HEIGHT,
+  MIN_LINES_PER_SCREEN,
+  clampLinesPerScreen,
+  formatLinesPerScreen,
+} from "../../shared/display.js";
 import {
   MAX_FADE_DEPTH_PCT,
-  MAX_FONT_SIZE_PX,
   MIN_FADE_DEPTH_PCT,
-  MIN_FONT_SIZE_PX,
   type DisplaySettings,
   type DisplaySettingsPatch,
   type DisplayTheme,
@@ -34,6 +47,57 @@ export function DisplayControls({
   activeSpeakerName,
   onUpdateDisplay,
 }: DisplayControlsProps) {
+  const [linesInput, setLinesInput] = useState(() =>
+    formatLinesPerScreen(display.linesPerScreen),
+  );
+  const [editingLines, setEditingLines] = useState(false);
+
+  useEffect(() => {
+    if (!editingLines) {
+      setLinesInput(formatLinesPerScreen(display.linesPerScreen));
+    }
+  }, [display.linesPerScreen, editingLines]);
+
+  const handleLinesInputChange = (raw: string) => {
+    setLinesInput(raw);
+    const parsed = Number(raw);
+    if (
+      raw.trim() !== "" &&
+      Number.isFinite(parsed) &&
+      parsed >= MIN_LINES_PER_SCREEN &&
+      parsed <= MAX_LINES_PER_SCREEN
+    ) {
+      onUpdateDisplay({ linesPerScreen: Math.round(parsed * 100) / 100 });
+    }
+  };
+
+  const commitLinesInput = () => {
+    setEditingLines(false);
+    const parsed = Number(linesInput);
+    if (linesInput.trim() === "" || !Number.isFinite(parsed)) {
+      setLinesInput(formatLinesPerScreen(display.linesPerScreen));
+      return;
+    }
+    const clamped = Math.round(clampLinesPerScreen(parsed) * 100) / 100;
+    setLinesInput(formatLinesPerScreen(clamped));
+    if (clamped !== display.linesPerScreen) {
+      onUpdateDisplay({ linesPerScreen: clamped });
+    }
+  };
+
+  const handleCustomDimension = (
+    field: "customAspectWidth" | "customAspectHeight",
+    raw: string,
+  ) => {
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return;
+    const clamped = Math.min(
+      MAX_CUSTOM_ASPECT,
+      Math.max(MIN_CUSTOM_ASPECT, parsed),
+    );
+    onUpdateDisplay({ aspectRatio: "custom", [field]: clamped });
+  };
+
   return (
     <div className="space-y-4 p-4 text-xs">
       {activeSpeakerName && (
@@ -44,6 +108,246 @@ export function DisplayControls({
           </span>
         </div>
       )}
+
+      {/* Lines per Screen (resolution-independent text sizing) */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2 text-zinc-300">
+          <label
+            htmlFor="display-lines-per-screen"
+            className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase"
+          >
+            Lines per Screen
+          </label>
+          <div className="flex items-center gap-1.5">
+            <input
+              type="number"
+              inputMode="decimal"
+              aria-label="Exact lines per screen"
+              min={MIN_LINES_PER_SCREEN}
+              max={MAX_LINES_PER_SCREEN}
+              step="any"
+              value={linesInput}
+              onFocus={() => setEditingLines(true)}
+              onChange={(e) => handleLinesInputChange(e.target.value)}
+              onBlur={commitLinesInput}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.currentTarget.blur();
+                } else if (e.key === "Escape") {
+                  setEditingLines(false);
+                  setLinesInput(formatLinesPerScreen(display.linesPerScreen));
+                  e.currentTarget.blur();
+                }
+              }}
+              className="w-16 rounded border border-[#2a2d38] bg-[#0c0d10] px-1.5 py-0.5 text-right font-mono text-xs text-zinc-100 tabular-nums focus:border-zinc-400 focus:outline-none"
+            />
+            <span className="font-mono text-[11px] text-zinc-400">lines</span>
+          </div>
+        </div>
+
+        <input
+          id="display-lines-per-screen"
+          type="range"
+          min={MIN_LINES_PER_SCREEN}
+          max={MAX_LINES_PER_SCREEN}
+          step={0.1}
+          value={display.linesPerScreen}
+          onChange={(e) =>
+            onUpdateDisplay({ linesPerScreen: Number(e.target.value) })
+          }
+          className="studio-range w-full"
+        />
+
+        <div className="flex justify-between text-[10px] text-zinc-500">
+          <span>Larger text ({MIN_LINES_PER_SCREEN})</span>
+          <span>More lines ({MAX_LINES_PER_SCREEN})</span>
+        </div>
+
+        <div className="grid grid-cols-6 gap-1">
+          {LINES_PER_SCREEN_PRESETS.map((lines) => {
+            const active = Math.abs(display.linesPerScreen - lines) < 0.005;
+            return (
+              <button
+                key={lines}
+                type="button"
+                aria-pressed={active}
+                aria-label={`${lines} lines per screen`}
+                onClick={() => onUpdateDisplay({ linesPerScreen: lines })}
+                className={`rounded border py-1 font-mono text-[11px] tabular-nums transition ${
+                  active
+                    ? "border-zinc-200 bg-zinc-100 font-semibold text-zinc-950"
+                    : "border-[#262934] bg-[#15171d] text-zinc-300 hover:border-zinc-500 hover:text-white"
+                }`}
+              >
+                {lines}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Screen Aspect Ratio */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+            Screen Aspect Ratio
+          </span>
+          <span className="text-[10px] text-zinc-500">
+            Matches preview frame
+          </span>
+        </div>
+        <div className="grid grid-cols-4 gap-1">
+          {ASPECT_RATIO_OPTIONS.map((option) => {
+            const active = display.aspectRatio === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={active}
+                title={option.note}
+                onClick={() => onUpdateDisplay({ aspectRatio: option.id })}
+                className={`rounded border px-1.5 py-1 font-mono text-[11px] transition ${
+                  active
+                    ? "border-zinc-200 bg-zinc-100 font-semibold text-zinc-950"
+                    : "border-[#262934] bg-[#15171d] text-zinc-300 hover:border-zinc-500 hover:text-white"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {display.aspectRatio === "custom" && (
+          <div className="flex items-center gap-2 pt-1">
+            <label className="flex flex-1 items-center gap-1.5 text-[11px] text-zinc-400">
+              <span>W</span>
+              <input
+                type="number"
+                aria-label="Display custom aspect width"
+                min={MIN_CUSTOM_ASPECT}
+                max={MAX_CUSTOM_ASPECT}
+                value={display.customAspectWidth}
+                onChange={(e) =>
+                  handleCustomDimension("customAspectWidth", e.target.value)
+                }
+                className="w-full rounded border border-[#2a2d38] bg-[#0c0d10] px-2 py-1 font-mono text-xs text-zinc-100 tabular-nums focus:border-zinc-400 focus:outline-none"
+              />
+            </label>
+            <span className="font-mono text-zinc-600">:</span>
+            <label className="flex flex-1 items-center gap-1.5 text-[11px] text-zinc-400">
+              <span>H</span>
+              <input
+                type="number"
+                aria-label="Display custom aspect height"
+                min={MIN_CUSTOM_ASPECT}
+                max={MAX_CUSTOM_ASPECT}
+                value={display.customAspectHeight}
+                onChange={(e) =>
+                  handleCustomDimension("customAspectHeight", e.target.value)
+                }
+                className="w-full rounded border border-[#2a2d38] bg-[#0c0d10] px-2 py-1 font-mono text-xs text-zinc-100 tabular-nums focus:border-zinc-400 focus:outline-none"
+              />
+            </label>
+          </div>
+        )}
+      </div>
+
+      <div className="h-px bg-[#22252e]" />
+
+      {/* Sliders */}
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <div className="flex justify-between text-zinc-300">
+              <label htmlFor="display-line-height">Line Spacing</label>
+              <span className="font-mono text-zinc-400 tabular-nums">
+                {display.lineHeight.toFixed(2)}
+              </span>
+            </div>
+            <input
+              id="display-line-height"
+              type="range"
+              min={MIN_LINE_HEIGHT}
+              max={MAX_LINE_HEIGHT}
+              step={0.05}
+              value={display.lineHeight}
+              onChange={(e) =>
+                onUpdateDisplay({ lineHeight: Number(e.target.value) })
+              }
+              className="studio-range w-full"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex justify-between text-zinc-300">
+              <label htmlFor="display-margins">Side Margins</label>
+              <span className="font-mono text-zinc-400 tabular-nums">
+                {display.horizontalPaddingPct}%
+              </span>
+            </div>
+            <input
+              id="display-margins"
+              type="range"
+              min={MIN_HORIZONTAL_PADDING_PCT}
+              max={MAX_HORIZONTAL_PADDING_PCT}
+              step={1}
+              value={display.horizontalPaddingPct}
+              onChange={(e) =>
+                onUpdateDisplay({
+                  horizontalPaddingPct: Number(e.target.value),
+                })
+              }
+              className="studio-range w-full"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex justify-between text-zinc-300">
+            <label htmlFor="display-fade-depth">Top &amp; Bottom Fade</label>
+            <span className="font-mono text-zinc-400 tabular-nums">
+              {display.fadeDepthPct}%
+            </span>
+          </div>
+          <input
+            id="display-fade-depth"
+            type="range"
+            min={MIN_FADE_DEPTH_PCT}
+            max={MAX_FADE_DEPTH_PCT}
+            value={display.fadeDepthPct}
+            onChange={(e) =>
+              onUpdateDisplay({ fadeDepthPct: Number(e.target.value) })
+            }
+            className="studio-range w-full"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex justify-between text-zinc-300">
+            <label htmlFor="display-anchor-offset">Anchor Height</label>
+            <span className="font-mono text-zinc-400 tabular-nums">
+              {display.readingGuideOffsetPct}%
+            </span>
+          </div>
+          <input
+            id="display-anchor-offset"
+            type="range"
+            min={20}
+            max={55}
+            step={1}
+            value={display.readingGuideOffsetPct}
+            onChange={(e) =>
+              onUpdateDisplay({
+                readingGuideOffsetPct: Number(e.target.value),
+              })
+            }
+            className="studio-range w-full"
+          />
+        </div>
+      </div>
+
+      <div className="h-px bg-[#22252e]" />
 
       {/* Multilanguage Font Family */}
       <div className="space-y-1.5">
@@ -117,120 +421,6 @@ export function DisplayControls({
               </button>
             );
           })}
-        </div>
-      </div>
-
-      <div className="h-px bg-[#22252e]" />
-
-      {/* Sliders */}
-      <div className="space-y-3">
-        <div className="space-y-1">
-          <div className="flex justify-between text-zinc-300">
-            <label htmlFor="display-font-size">Text Size</label>
-            <span className="font-mono text-zinc-400 tabular-nums">
-              {display.fontSizePx}px
-            </span>
-          </div>
-          <input
-            id="display-font-size"
-            type="range"
-            min={MIN_FONT_SIZE_PX}
-            max={MAX_FONT_SIZE_PX}
-            value={display.fontSizePx}
-            onChange={(e) =>
-              onUpdateDisplay({ fontSizePx: Number(e.target.value) })
-            }
-            className="studio-range w-full"
-          />
-        </div>
-
-        <div className="space-y-1">
-          <div className="flex justify-between text-zinc-300">
-            <label htmlFor="display-fade-depth">Top &amp; Bottom Fade</label>
-            <span className="font-mono text-zinc-400 tabular-nums">
-              {display.fadeDepthPct}%
-            </span>
-          </div>
-          <input
-            id="display-fade-depth"
-            type="range"
-            min={MIN_FADE_DEPTH_PCT}
-            max={MAX_FADE_DEPTH_PCT}
-            value={display.fadeDepthPct}
-            onChange={(e) =>
-              onUpdateDisplay({ fadeDepthPct: Number(e.target.value) })
-            }
-            className="studio-range w-full"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <div className="flex justify-between text-zinc-300">
-              <label htmlFor="display-line-height">Line Spacing</label>
-              <span className="font-mono text-zinc-400 tabular-nums">
-                {display.lineHeight.toFixed(2)}
-              </span>
-            </div>
-            <input
-              id="display-line-height"
-              type="range"
-              min={1.15}
-              max={2.2}
-              step={0.05}
-              value={display.lineHeight}
-              onChange={(e) =>
-                onUpdateDisplay({ lineHeight: Number(e.target.value) })
-              }
-              className="studio-range w-full"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex justify-between text-zinc-300">
-              <label htmlFor="display-margins">Side Margins</label>
-              <span className="font-mono text-zinc-400 tabular-nums">
-                {display.horizontalPaddingPct}%
-              </span>
-            </div>
-            <input
-              id="display-margins"
-              type="range"
-              min={4}
-              max={28}
-              step={1}
-              value={display.horizontalPaddingPct}
-              onChange={(e) =>
-                onUpdateDisplay({
-                  horizontalPaddingPct: Number(e.target.value),
-                })
-              }
-              className="studio-range w-full"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1">
-          <div className="flex justify-between text-zinc-300">
-            <label htmlFor="display-anchor-offset">Anchor Height</label>
-            <span className="font-mono text-zinc-400 tabular-nums">
-              {display.readingGuideOffsetPct}%
-            </span>
-          </div>
-          <input
-            id="display-anchor-offset"
-            type="range"
-            min={20}
-            max={55}
-            step={1}
-            value={display.readingGuideOffsetPct}
-            onChange={(e) =>
-              onUpdateDisplay({
-                readingGuideOffsetPct: Number(e.target.value),
-              })
-            }
-            className="studio-range w-full"
-          />
         </div>
       </div>
 

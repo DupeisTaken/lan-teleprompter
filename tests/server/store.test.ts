@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { TeleprompterStore } from "../../src/server/store.js";
-import { DEFAULT_DISPLAY_SETTINGS } from "../../src/shared/defaults.js";
+import { legacyFontSizePxToLinesPerScreen } from "../../src/shared/display.js";
 import {
   CONFIG_EXPORT_FORMAT,
   CONFIG_SCHEMA_VERSION,
@@ -109,13 +109,14 @@ describe("TeleprompterStore", () => {
       wordsPerMinute: 162,
       display: {
         fontFamily: "hyperlegible",
-        fontSizePx: 56,
+        linesPerScreen: 4.5,
         lineHeight: 1.7,
         horizontalPaddingPct: 16,
         fadeDepthPct: 32,
         theme: "paper-light",
         textDirection: "ltr",
         mirrorHorizontal: true,
+        aspectRatio: "4:3",
       },
     });
 
@@ -124,7 +125,7 @@ describe("TeleprompterStore", () => {
       wordsPerMinute: 112,
       display: {
         fontFamily: "cjk-sans",
-        fontSizePx: 48,
+        linesPerScreen: 6,
         lineHeight: 1.85,
         horizontalPaddingPct: 8,
         fadeDepthPct: 20,
@@ -143,13 +144,14 @@ describe("TeleprompterStore", () => {
     expect(store.getWordsPerMinute()).toBe(162);
     expect(store.getDisplaySettings()).toMatchObject({
       fontFamily: "hyperlegible",
-      fontSizePx: 56,
+      linesPerScreen: 4.5,
       lineHeight: 1.7,
       horizontalPaddingPct: 16,
       fadeDepthPct: 32,
       theme: "paper-light",
       textDirection: "ltr",
       mirrorHorizontal: true,
+      aspectRatio: "4:3",
     });
 
     // Duplicating speakerA copies all pace, font, and formatting settings
@@ -167,7 +169,7 @@ describe("TeleprompterStore", () => {
     expect(reloadedB?.wordsPerMinute).toBe(118);
     expect(reloadedB?.display).toMatchObject({
       fontFamily: "cjk-sans",
-      fontSizePx: 48,
+      linesPerScreen: 6,
       lineHeight: 1.85,
       theme: "amber-contrast",
       showReadingGuide: false,
@@ -184,7 +186,7 @@ describe("TeleprompterStore", () => {
     const guest = await store.createSpeaker({
       name: "Guest Presenter",
       wordsPerMinute: 185,
-      display: { fontFamily: "editorial-serif", fontSizePx: 62 },
+      display: { fontFamily: "editorial-serif", linesPerScreen: 5 },
     });
 
     const guestDraft = await store.createDraft({
@@ -205,7 +207,7 @@ describe("TeleprompterStore", () => {
     expect(store.getActiveSpeakerId()).toBe(guest.id);
     expect(store.getWordsPerMinute()).toBe(185);
     expect(store.getDisplaySettings().fontFamily).toBe("editorial-serif");
-    expect(store.getDisplaySettings().fontSizePx).toBe(62);
+    expect(store.getDisplaySettings().linesPerScreen).toBe(5);
 
     // Deleting the guest speaker clears draft.speakerId and keeps at least one speaker
     await store.deleteSpeaker(guest.id);
@@ -231,7 +233,7 @@ describe("TeleprompterStore", () => {
     const alice = await store.createSpeaker({
       name: "Alice",
       wordsPerMinute: 158,
-      display: { fontFamily: "hyperlegible", fontSizePx: 54 },
+      display: { fontFamily: "hyperlegible", linesPerScreen: 5 },
     });
     const aliceOpening = await store.createDraft({
       title: "Alice Opening",
@@ -247,7 +249,7 @@ describe("TeleprompterStore", () => {
     const bob = await store.createSpeaker({
       name: "Bob",
       wordsPerMinute: 122,
-      display: { fontFamily: "cjk-sans", fontSizePx: 48 },
+      display: { fontFamily: "cjk-sans", linesPerScreen: 6 },
     });
     const bobDemo = await store.createDraft({
       title: "Bob Demo",
@@ -286,7 +288,7 @@ describe("TeleprompterStore", () => {
     expect(store.getActiveDraftId()).toBe(initialUnlinkedDraftId);
   });
 
-  it("migrates legacy v1 persisted state files to v2 without losing drafts, pace, or display", async () => {
+  it("migrates legacy v1 persisted state files (including fontSizePx) to v2 without losing drafts, pace, or display", async () => {
     const filePath = await createTempDataPath();
     const legacyV1 = {
       version: 1,
@@ -302,9 +304,16 @@ describe("TeleprompterStore", () => {
         },
       ],
       display: {
-        ...DEFAULT_DISPLAY_SETTINGS,
-        fontFamily: "mono-cue",
         fontSizePx: 50,
+        lineHeight: 1.55,
+        horizontalPaddingPct: 12,
+        fadeDepthPct: 28,
+        mirrorHorizontal: false,
+        mirrorVertical: false,
+        showReadingGuide: true,
+        readingGuideOffsetPct: 36,
+        fontFamily: "mono-cue",
+        textDirection: "auto",
         theme: "amber-contrast",
       },
       wordsPerMinute: 148,
@@ -318,7 +327,10 @@ describe("TeleprompterStore", () => {
     expect(store.listSpeakers()).toHaveLength(1);
     expect(store.getWordsPerMinute()).toBe(148);
     expect(store.getDisplaySettings().fontFamily).toBe("mono-cue");
-    expect(store.getDisplaySettings().fontSizePx).toBe(50);
+    expect(store.getDisplaySettings().linesPerScreen).toBe(
+      legacyFontSizePxToLinesPerScreen(50, 1.55),
+    );
+    expect(store.getDisplaySettings().aspectRatio).toBe("16:9");
     expect(store.getDisplaySettings().theme).toBe("amber-contrast");
 
     // Disk file is upgraded to v2
@@ -340,7 +352,7 @@ describe("TeleprompterStore", () => {
       {
         name: "Main Host",
         wordsPerMinute: 144,
-        display: { fontFamily: "hyperlegible", fontSizePx: 52 },
+        display: { fontFamily: "hyperlegible", linesPerScreen: 5.5 },
       },
     );
     const panelist = await sourceStore.createSpeaker({
@@ -348,11 +360,14 @@ describe("TeleprompterStore", () => {
       wordsPerMinute: 120,
       display: {
         fontFamily: "editorial-serif",
-        fontSizePx: 60,
+        linesPerScreen: 4,
         lineHeight: 1.9,
         textDirection: "rtl",
         theme: "paper-light",
         mirrorVertical: true,
+        aspectRatio: "custom",
+        customAspectWidth: 21,
+        customAspectHeight: 10,
       },
     });
     const draft = await sourceStore.createDraft({
@@ -373,7 +388,7 @@ describe("TeleprompterStore", () => {
       wordsPerMinute: 144,
       display: expect.objectContaining({
         fontFamily: "hyperlegible",
-        fontSizePx: 52,
+        linesPerScreen: 5.5,
       }),
     });
     expect(exported.speakers.find((s) => s.id === panelist.id)).toMatchObject({
@@ -381,11 +396,14 @@ describe("TeleprompterStore", () => {
       wordsPerMinute: 120,
       display: expect.objectContaining({
         fontFamily: "editorial-serif",
-        fontSizePx: 60,
+        linesPerScreen: 4,
         lineHeight: 1.9,
         textDirection: "rtl",
         theme: "paper-light",
         mirrorVertical: true,
+        aspectRatio: "custom",
+        customAspectWidth: 21,
+        customAspectHeight: 10,
       }),
     });
 
