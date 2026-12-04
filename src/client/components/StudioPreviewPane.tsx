@@ -7,16 +7,13 @@ import {
   RotateCcw,
   User,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import {
   ASPECT_RATIO_OPTIONS,
   MAX_CUSTOM_ASPECT,
   MIN_CUSTOM_ASPECT,
-  computeVirtualStageSize,
-  fitAspectBox,
   formatAspectRatioLabel,
   formatLinesPerScreen,
-  resolveAspectRatioValue,
 } from "../../shared/display.js";
 import {
   analyzeSpeech,
@@ -27,7 +24,7 @@ import type {
   DisplaySettingsPatch,
   TeleprompterSnapshot,
 } from "../../shared/protocol.js";
-import { TeleprompterCanvas } from "./TeleprompterCanvas.js";
+import { TeleprompterStage } from "./TeleprompterStage.js";
 
 export interface StudioPreviewPaneProps {
   snapshot: TeleprompterSnapshot;
@@ -47,8 +44,6 @@ export function StudioPreviewPane({
   onUpdateDisplay,
 }: StudioPreviewPaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const stageWellRef = useRef<HTMLDivElement | null>(null);
-  const [matteSize, setMatteSize] = useState({ width: 640, height: 360 });
 
   const activeSpeaker =
     snapshot.speakers.find((s) => s.id === snapshot.activeSpeakerId) ??
@@ -61,47 +56,11 @@ export function StudioPreviewPane({
   const elapsedSeconds = totalSeconds * progress;
   const remainingSeconds = Math.max(0, totalSeconds - elapsedSeconds);
 
-  const measureMatte = () => {
-    const well = stageWellRef.current;
-    if (!well) return;
-    if (well.clientWidth > 0 && well.clientHeight > 0) {
-      setMatteSize({
-        width: well.clientWidth,
-        height: well.clientHeight,
-      });
-    }
-  };
-
-  useLayoutEffect(() => {
-    measureMatte();
-  }, []);
-
-  useEffect(() => {
-    const well = stageWellRef.current;
-    if (!well || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => measureMatte());
-    observer.observe(well);
-    return () => observer.disconnect();
-  }, []);
-
-  const ratio = resolveAspectRatioValue(
-    snapshot.display.aspectRatio,
-    snapshot.display.customAspectWidth,
-    snapshot.display.customAspectHeight,
-  );
   const aspectLabel = formatAspectRatioLabel(
     snapshot.display.aspectRatio,
     snapshot.display.customAspectWidth,
     snapshot.display.customAspectHeight,
   );
-  const stageSize = computeVirtualStageSize(ratio);
-
-  const mattePadding = matteSize.width < 480 ? 12 : 24;
-  const availWidth = Math.max(120, matteSize.width - mattePadding * 2);
-  const availHeight = Math.max(120, matteSize.height - mattePadding * 2);
-  const previewBox = fitAspectBox(availWidth, availHeight, ratio);
-  const previewScale =
-    previewBox.height > 0 ? previewBox.height / stageSize.height : 0.333;
 
   const handleFullscreen = () => {
     const el = containerRef.current;
@@ -235,44 +194,19 @@ export function StudioPreviewPane({
       </div>
 
       {/* Aspect-locked WYSIWYG mini stage monitor inside dark studio matte */}
-      <div
-        ref={stageWellRef}
-        className="relative min-h-[260px] flex-1 overflow-hidden bg-[#050608]"
-      >
-        <div
-          data-testid="studio-preview-screen"
-          data-aspect-ratio={aspectLabel}
-          data-virtual-width={stageSize.width}
-          data-virtual-height={stageSize.height}
-          style={{
-            width: `${Math.round(previewBox.width)}px`,
-            height: `${Math.round(previewBox.height)}px`,
-          }}
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[3px] border border-[#2b303c] shadow-[0_14px_40px_rgba(0,0,0,0.72)] ring-1 ring-white/[0.04]"
-        >
-          <div
-            style={{
-              width: `${stageSize.width}px`,
-              height: `${stageSize.height}px`,
-              transform: `scale(${previewScale})`,
-              transformOrigin: "top left",
-            }}
-          >
-            <TeleprompterCanvas
-              content={snapshot.liveContent}
-              display={snapshot.display}
-              progress={progress}
-              isPlaying={snapshot.playback.isPlaying}
-              manualMode={snapshot.playback.manualMode}
-              virtualWidth={stageSize.width}
-              virtualHeight={stageSize.height}
-              interactionScale={previewScale}
-              onManualSeek={onManualSeek}
-              className="h-full w-full"
-            />
-          </div>
-        </div>
-      </div>
+      <TeleprompterStage
+        content={snapshot.liveContent}
+        display={snapshot.display}
+        progress={progress}
+        isPlaying={snapshot.playback.isPlaying}
+        manualMode={snapshot.playback.manualMode}
+        onManualSeek={onManualSeek}
+        mattePadding="responsive"
+        defaultContainerSize={{ width: 640, height: 360 }}
+        screenTestId="studio-preview-screen"
+        matteClassName="min-h-[260px] bg-[#050608]"
+        frameClassName="rounded-[3px] shadow-[0_14px_40px_rgba(0,0,0,0.72)] ring-1 ring-[#2b303c]"
+      />
 
       {/* Preview screen aspect ratio & geometry strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1e212b] bg-[#0c0d12] px-3.5 py-1.5 text-[11px]">

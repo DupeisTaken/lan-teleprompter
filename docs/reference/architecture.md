@@ -178,10 +178,13 @@ display typography across LAN peers:
   count. Legacy `fontSizePx` configs are migrated automatically on load/import.
 - **`aspectRatio`** (`"16:9"`, `"16:10"`, `"4:3"`, `"21:9"`, `"9:16"`, `"3:4"`,
   or `"custom"` with `customAspectWidth` / `customAspectHeight`): Drives the
-  Studio right-hand WYSIWYG mini-screen (`StudioPreviewPane`), which renders a
-  virtual `1080`-tall stage uniformly scaled to fit its bezel so line wraps,
-  full-width margins (`2–28%`, without a fixed pixel max-width cap), and fade
-  match the dedicated `/display` screen.
+  shared aspect-locked virtual stage (`TeleprompterStage`) rendered by both the
+  Studio right-hand preview (`StudioPreviewPane`) and the dedicated `/display`
+  screen (`DisplayPage`). Both render the exact same `1080`-tall virtual stage
+  uniformly scaled to fit their container (edge-to-edge on matching `/display`
+  monitors, or cleanly letterboxed/pillarboxed on mismatched screens) so line
+  wraps, margins (`2–28%`), side anchors, mirroring, fade depth, and scroll
+  position stay identical between preview and display.
 - **`fontFamily`**: `"system-sans"` (`IBM Plex Sans`), `"hyperlegible"`
   (`Atkinson Hyperlegible Next Variable`), `"cjk-sans"` (native CJK optical
   stack with `line-break: strict`), `"editorial-serif"` (`Source Serif 4
