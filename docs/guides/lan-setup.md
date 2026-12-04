@@ -186,8 +186,10 @@ All display settings sync live across connected clients and persist to disk:
   displays render the exact same number of lines and physical text scale (for a
   27" screen at 7–8 m, `3.5–5` lines per screen fills the display cleanly)
 - **Screen Aspect Ratio**: `16:9` (default), `16:10`, `4:3`, `21:9`, `9:16`,
-  `3:4`, or `Custom` (`W:H`) — shapes the Studio right-hand mini-screen preview
-  to match your target monitor with accurate line breaks and margins
+  `3:4`, or `Custom` (`W:H`) — shapes both the Studio right-hand preview and the
+  dedicated `/display` screen to the same virtual stage with identical line
+  breaks, margins, anchors, and scroll position (fitting edge-to-edge on
+  matching monitors or cleanly letterboxing/pillarboxing on mismatched screens)
 - **Line Spacing**: `1.05–2.20` (default `1.35`)
 - **Side Margins**: `2–28%` (default `5%`) — text spans the full display width
   minus your chosen side margins

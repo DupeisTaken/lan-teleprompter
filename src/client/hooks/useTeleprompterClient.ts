@@ -89,7 +89,6 @@ export function useTeleprompterClient(role: ClientRole): TeleprompterClientApi {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const pingIntervalRef = useRef<number | null>(null);
-  const unmountedRef = useRef(false);
 
   const sendMessage = useCallback((message: ClientMessage) => {
     const ws = wsRef.current;
@@ -99,13 +98,18 @@ export function useTeleprompterClient(role: ClientRole): TeleprompterClientApi {
   }, []);
 
   useEffect(() => {
-    unmountedRef.current = false;
+    let disposed = false;
+    let hasPong = false;
 
+    const fetchStartedAt = Date.now();
     void fetchInitialState()
       .then((initial) => {
-        if (!unmountedRef.current) {
-          setSnapshot((prev) => prev ?? initial);
-          setClockOffsetMs(initial.serverTimeMs - Date.now());
+        if (disposed) return;
+        setSnapshot((prev) => prev ?? initial);
+        if (!hasPong) {
+          const now = Date.now();
+          const rtt = Math.max(0, now - fetchStartedAt);
+          setClockOffsetMs(initial.serverTimeMs + rtt / 2 - now);
         }
       })
       .catch(() => {
@@ -113,15 +117,26 @@ export function useTeleprompterClient(role: ClientRole): TeleprompterClientApi {
       });
 
     const connect = () => {
-      if (unmountedRef.current) return;
+      if (disposed) return;
 
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
       const wsUrl = `${protocol}//${window.location.host}/ws`;
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
+      let localPingInterval: number | null = null;
+      const clearLocalPing = () => {
+        if (localPingInterval !== null) {
+          window.clearInterval(localPingInterval);
+          if (pingIntervalRef.current === localPingInterval) {
+            pingIntervalRef.current = null;
+          }
+          localPingInterval = null;
+        }
+      };
+
       ws.addEventListener("open", () => {
-        if (unmountedRef.current) return;
+        if (disposed || wsRef.current !== ws) return;
         setStatus("connected");
         setErrorMessage(null);
 
@@ -145,11 +160,13 @@ export function useTeleprompterClient(role: ClientRole): TeleprompterClientApi {
         };
 
         sendPing();
-        pingIntervalRef.current = window.setInterval(sendPing, 5000);
+        clearLocalPing();
+        localPingInterval = window.setInterval(sendPing, 5000);
+        pingIntervalRef.current = localPingInterval;
       });
 
       ws.addEventListener("message", (event) => {
-        if (unmountedRef.current) return;
+        if (disposed || wsRef.current !== ws) return;
         try {
           const parsed = ServerMessageSchema.safeParse(
             JSON.parse(String(event.data)),
@@ -164,9 +181,12 @@ export function useTeleprompterClient(role: ClientRole): TeleprompterClientApi {
             const rtt = Math.max(0, now - msg.clientSentAtMs);
             const estimatedOffset = msg.serverTimeMs + rtt / 2 - now;
             setLatencyMs(Math.round(rtt));
-            setClockOffsetMs((prev) =>
-              prev === 0 ? estimatedOffset : prev * 0.7 + estimatedOffset * 0.3,
-            );
+            if (!hasPong) {
+              hasPong = true;
+              setClockOffsetMs(estimatedOffset);
+            } else {
+              setClockOffsetMs((prev) => prev * 0.7 + estimatedOffset * 0.3);
+            }
           } else if (msg.type === "error") {
             setErrorMessage(msg.message);
           }
@@ -176,16 +196,18 @@ export function useTeleprompterClient(role: ClientRole): TeleprompterClientApi {
       });
 
       ws.addEventListener("close", () => {
-        if (pingIntervalRef.current !== null) {
-          window.clearInterval(pingIntervalRef.current);
-          pingIntervalRef.current = null;
-        }
-        if (unmountedRef.current) return;
+        clearLocalPing();
+        if (disposed || wsRef.current !== ws) return;
+        wsRef.current = null;
         setStatus("reconnecting");
+        if (reconnectTimerRef.current !== null) {
+          window.clearTimeout(reconnectTimerRef.current);
+        }
         reconnectTimerRef.current = window.setTimeout(connect, 1200);
       });
 
       ws.addEventListener("error", () => {
+        if (disposed || wsRef.current !== ws) return;
         ws.close();
       });
     };
@@ -193,15 +215,18 @@ export function useTeleprompterClient(role: ClientRole): TeleprompterClientApi {
     connect();
 
     return () => {
-      unmountedRef.current = true;
+      disposed = true;
       if (reconnectTimerRef.current !== null) {
         window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
       }
       if (pingIntervalRef.current !== null) {
         window.clearInterval(pingIntervalRef.current);
+        pingIntervalRef.current = null;
       }
-      wsRef.current?.close();
+      const activeWs = wsRef.current;
       wsRef.current = null;
+      activeWs?.close();
     };
   }, [role]);
 

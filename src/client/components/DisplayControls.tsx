@@ -193,7 +193,7 @@ export function DisplayControls({
             Screen Aspect Ratio
           </span>
           <span className="text-[10px] text-zinc-500">
-            Matches preview frame
+            Applies to preview &amp; display
           </span>
         </div>
         <div className="grid grid-cols-4 gap-1">

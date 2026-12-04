@@ -93,6 +93,8 @@ export function TeleprompterCanvas({
     pointerId: number;
     startY: number;
     startProgress: number;
+    latestProgress: number;
+    moved: boolean;
     lastSentMs: number;
   } | null>(null);
 
@@ -109,11 +111,20 @@ export function TeleprompterCanvas({
     const measuredHeight =
       virtualHeight ??
       (viewport.clientHeight > 0 ? viewport.clientHeight : 720);
-    setMetrics({
-      viewportWidth: Math.max(160, measuredWidth),
-      viewportHeight: Math.max(160, measuredHeight),
-      textHeight: Math.max(1, text.scrollHeight),
-    });
+    const nextViewportWidth = Math.max(160, measuredWidth);
+    const nextViewportHeight = Math.max(160, measuredHeight);
+    const nextTextHeight = Math.max(1, text.scrollHeight);
+    setMetrics((prev) =>
+      prev.viewportWidth === nextViewportWidth &&
+      prev.viewportHeight === nextViewportHeight &&
+      prev.textHeight === nextTextHeight
+        ? prev
+        : {
+            viewportWidth: nextViewportWidth,
+            viewportHeight: nextViewportHeight,
+            textHeight: nextTextHeight,
+          },
+    );
   }, [virtualHeight, virtualWidth]);
 
   useLayoutEffect(() => {
@@ -125,6 +136,7 @@ export function TeleprompterCanvas({
     display.lineHeight,
     display.horizontalPaddingPct,
     display.fontFamily,
+    display.textDirection,
     virtualWidth,
     virtualHeight,
   ]);
@@ -138,6 +150,25 @@ export function TeleprompterCanvas({
     observer.observe(viewport);
     observer.observe(text);
     return () => observer.disconnect();
+  }, [measure]);
+
+  useEffect(() => {
+    const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+    if (!fonts) return;
+
+    let cancelled = false;
+    const handleFontLoad = () => {
+      if (!cancelled) {
+        measure();
+      }
+    };
+
+    void fonts.ready.then(handleFontLoad).catch(() => undefined);
+    fonts.addEventListener?.("loadingdone", handleFontLoad);
+    return () => {
+      cancelled = true;
+      fonts.removeEventListener?.("loadingdone", handleFontLoad);
+    };
   }, [measure]);
 
   useEffect(() => {
@@ -261,6 +292,8 @@ export function TeleprompterCanvas({
         pointerId: event.pointerId,
         startY: event.clientY,
         startProgress: effectiveProgress,
+        latestProgress: effectiveProgress,
+        moved: false,
         lastSentMs: 0,
       };
       setDragProgress(effectiveProgress);
@@ -279,6 +312,8 @@ export function TeleprompterCanvas({
       const next = clampProgress(
         drag.startProgress + deltaY / Math.max(240, maxScrollPx),
       );
+      drag.moved = true;
+      drag.latestProgress = next;
       setDragProgress(next);
 
       const now = performance.now();
@@ -298,12 +333,12 @@ export function TeleprompterCanvas({
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
       dragStateRef.current = null;
-      if (dragProgress !== null && onManualSeek) {
-        onManualSeek(dragProgress);
+      if (drag.moved && onManualSeek) {
+        onManualSeek(drag.latestProgress);
       }
       setDragProgress(null);
     },
-    [dragProgress, onManualSeek],
+    [onManualSeek],
   );
 
   const paragraphs = useMemo(() => {

@@ -10,12 +10,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { analyzeSpeech } from "../../shared/pace.js";
 import { MAX_WPM, MIN_WPM } from "../../shared/protocol.js";
 import { useRafProgress } from "../hooks/useRafProgress.js";
-import { useTeleprompterClient } from "../hooks/useTeleprompterClient.js";
+import {
+  useTeleprompterClient,
+  type TeleprompterClientApi,
+} from "../hooks/useTeleprompterClient.js";
 import { useWakeLock } from "../hooks/useWakeLock.js";
-import { TeleprompterCanvas } from "./TeleprompterCanvas.js";
+import { TeleprompterStage } from "./TeleprompterStage.js";
 
-export function DisplayPage() {
-  const client = useTeleprompterClient("display");
+export interface DisplayWorkspaceProps {
+  client: TeleprompterClientApi;
+}
+
+export function DisplayWorkspace({ client }: DisplayWorkspaceProps) {
   const { snapshot, status, latencyMs, clockOffsetMs } = client;
 
   const weightedWords = snapshot
@@ -127,16 +133,19 @@ export function DisplayPage() {
     <div
       onMouseMove={revealHud}
       onTouchStart={revealHud}
-      className="relative flex h-full w-full flex-col overflow-hidden bg-[#08090b]"
+      className="relative flex h-full w-full flex-col overflow-hidden bg-black"
     >
-      <TeleprompterCanvas
+      <TeleprompterStage
         content={snapshot.liveContent}
         display={snapshot.display}
         progress={progress}
         isPlaying={snapshot.playback.isPlaying}
         manualMode={snapshot.playback.manualMode}
         onManualSeek={(next) => client.seekProgress(next)}
-        className="h-full w-full flex-1"
+        mattePadding={0}
+        defaultContainerSize={{ width: 1280, height: 720 }}
+        screenTestId="display-screen"
+        matteClassName="bg-black"
       />
 
       {/* Minimal auto-hiding HUD */}
@@ -221,4 +230,9 @@ export function DisplayPage() {
       </div>
     </div>
   );
+}
+
+export function DisplayPage() {
+  const client = useTeleprompterClient("display");
+  return <DisplayWorkspace client={client} />;
 }
