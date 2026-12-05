@@ -1,16 +1,29 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LINES_PER_SCREEN,
+  LIMITED_CONTEXT_WORDS_THRESHOLD,
+  MAX_HORIZONTAL_PADDING_PCT,
   MAX_LINES_PER_SCREEN,
+  MAX_PREVIEW_CONTEXT_LINES,
+  MIN_AVERAGE_WORDS_PER_LINE,
+  MIN_LINE_HEIGHT,
   MIN_LINES_PER_SCREEN,
+  MIN_PREVIEW_CONTEXT_LINES,
   REFERENCE_STAGE_HEIGHT,
+  computeCanvasVerticalLayout,
   computeFontSizePx,
+  computeMinLinesPerScreen,
+  computePreviewContextLines,
   computeVirtualStageSize,
+  estimateWordsOnScreen,
+  estimateWordsPerLine,
   fitAspectBox,
   formatAspectRatioLabel,
   formatLinesPerScreen,
   legacyFontSizePxToLinesPerScreen,
   resolveAspectRatioValue,
+  shouldShowPreviewContext,
+  splitScriptParagraphs,
 } from "../../src/shared/display.js";
 import { DEFAULT_DISPLAY_SETTINGS } from "../../src/shared/defaults.js";
 import { DisplaySettingsSchema } from "../../src/shared/protocol.js";
@@ -115,5 +128,198 @@ describe("display geometry and lines-per-screen sizing", () => {
     expect(DisplaySettingsSchema.parse(DEFAULT_DISPLAY_SETTINGS)).toEqual(
       DEFAULT_DISPLAY_SETTINGS,
     );
+  });
+
+  it("computes deterministic minimum linesPerScreen guaranteeing at least 1 average word per line", () => {
+    // Wide 16:9 default stays at the base floor of 2 lines/screen
+    const wideMin = computeMinLinesPerScreen({
+      aspectRatio: "16:9",
+      horizontalPaddingPct: 5,
+      lineHeight: 1.35,
+    });
+    expect(wideMin).toBe(MIN_LINES_PER_SCREEN);
+
+    // Narrow portrait 9:16 requires higher lines/screen so words do not shred mid-word
+    const portraitMin = computeMinLinesPerScreen({
+      aspectRatio: "9:16",
+      horizontalPaddingPct: 5,
+      lineHeight: 1.35,
+    });
+    expect(portraitMin).toBeGreaterThan(5);
+    expect(
+      estimateWordsPerLine({
+        aspectRatio: "9:16",
+        horizontalPaddingPct: 5,
+        lineHeight: 1.35,
+        linesPerScreen: portraitMin,
+      }),
+    ).toBeGreaterThanOrEqual(MIN_AVERAGE_WORDS_PER_LINE);
+
+    // Monotonicity: narrower aspect, wider margins, or tighter line spacing raise the minimum
+    const portrait34Min = computeMinLinesPerScreen({
+      aspectRatio: "3:4",
+      horizontalPaddingPct: 5,
+      lineHeight: 1.35,
+    });
+    expect(portraitMin).toBeGreaterThan(portrait34Min);
+    expect(portrait34Min).toBeGreaterThan(wideMin);
+
+    const wideMarginsMin = computeMinLinesPerScreen({
+      aspectRatio: "16:9",
+      horizontalPaddingPct: MAX_HORIZONTAL_PADDING_PCT,
+      lineHeight: 1.35,
+    });
+    expect(wideMarginsMin).toBeGreaterThan(wideMin);
+
+    const tightSpacingMin = computeMinLinesPerScreen({
+      aspectRatio: "9:16",
+      horizontalPaddingPct: 5,
+      lineHeight: MIN_LINE_HEIGHT,
+    });
+    expect(tightSpacingMin).toBeGreaterThan(portraitMin);
+
+    // Even the narrowest extreme allowed configuration stays <= MAX_LINES_PER_SCREEN and >= 1 word/line
+    const extremeMin = computeMinLinesPerScreen({
+      aspectRatio: "custom",
+      customAspectWidth: 35,
+      customAspectHeight: 100,
+      horizontalPaddingPct: MAX_HORIZONTAL_PADDING_PCT,
+      lineHeight: MIN_LINE_HEIGHT,
+    });
+    expect(extremeMin).toBeLessThanOrEqual(MAX_LINES_PER_SCREEN);
+    expect(
+      estimateWordsPerLine({
+        aspectRatio: "custom",
+        customAspectWidth: 35,
+        customAspectHeight: 100,
+        horizontalPaddingPct: MAX_HORIZONTAL_PADDING_PCT,
+        lineHeight: MIN_LINE_HEIGHT,
+        linesPerScreen: extremeMin,
+      }),
+    ).toBeGreaterThanOrEqual(MIN_AVERAGE_WORDS_PER_LINE);
+  });
+
+  it("enforces the legible minimum linesPerScreen inside DisplaySettingsSchema", () => {
+    const portraitClamped = DisplaySettingsSchema.parse({
+      ...DEFAULT_DISPLAY_SETTINGS,
+      aspectRatio: "9:16",
+      linesPerScreen: 3,
+    });
+    const expectedPortraitMin = computeMinLinesPerScreen({
+      aspectRatio: "9:16",
+      horizontalPaddingPct: DEFAULT_DISPLAY_SETTINGS.horizontalPaddingPct,
+      lineHeight: DEFAULT_DISPLAY_SETTINGS.lineHeight,
+    });
+    expect(portraitClamped.linesPerScreen).toBe(expectedPortraitMin);
+
+    // Widening margins on 16:9 with very large text clamps automatically
+    const wideMarginsClamped = DisplaySettingsSchema.parse({
+      ...DEFAULT_DISPLAY_SETTINGS,
+      aspectRatio: "16:9",
+      horizontalPaddingPct: 28,
+      lineHeight: 1.1,
+      linesPerScreen: 2.5,
+    });
+    const expectedWideMarginsMin = computeMinLinesPerScreen({
+      aspectRatio: "16:9",
+      horizontalPaddingPct: 28,
+      lineHeight: 1.1,
+    });
+    expect(wideMarginsClamped.linesPerScreen).toBe(expectedWideMarginsMin);
+    expect(estimateWordsPerLine(wideMarginsClamped)).toBeGreaterThanOrEqual(
+      MIN_AVERAGE_WORDS_PER_LINE,
+    );
+  });
+
+  it("toggles Studio preview context strips based on estimated words visible on screen", () => {
+    // Default 16:9 at 6 lines fits plenty of words -> hide extra context strips
+    expect(
+      estimateWordsOnScreen(DEFAULT_DISPLAY_SETTINGS),
+    ).toBeGreaterThanOrEqual(LIMITED_CONTEXT_WORDS_THRESHOLD);
+    expect(shouldShowPreviewContext(DEFAULT_DISPLAY_SETTINGS)).toBe(false);
+
+    // Large text on 16:9 (3 or 4 lines) -> show context strips
+    expect(
+      shouldShowPreviewContext({
+        ...DEFAULT_DISPLAY_SETTINGS,
+        linesPerScreen: 3,
+      }),
+    ).toBe(true);
+    expect(
+      shouldShowPreviewContext({
+        ...DEFAULT_DISPLAY_SETTINGS,
+        linesPerScreen: 4,
+      }),
+    ).toBe(true);
+
+    // Narrow portrait 9:16 at 6 lines -> show context strips; at 12 lines -> hide
+    expect(
+      shouldShowPreviewContext({
+        ...DEFAULT_DISPLAY_SETTINGS,
+        aspectRatio: "9:16",
+        linesPerScreen: 6,
+      }),
+    ).toBe(true);
+    expect(
+      shouldShowPreviewContext({
+        ...DEFAULT_DISPLAY_SETTINGS,
+        aspectRatio: "9:16",
+        linesPerScreen: 12,
+      }),
+    ).toBe(false);
+
+    // Target context lines auto-adjust within [2, 4] for limited-word configs and return 0 otherwise
+    expect(computePreviewContextLines(DEFAULT_DISPLAY_SETTINGS)).toBe(0);
+    for (const limitedConfig of [
+      { ...DEFAULT_DISPLAY_SETTINGS, linesPerScreen: 2 },
+      { ...DEFAULT_DISPLAY_SETTINGS, linesPerScreen: 3 },
+      { ...DEFAULT_DISPLAY_SETTINGS, linesPerScreen: 5 },
+      {
+        ...DEFAULT_DISPLAY_SETTINGS,
+        aspectRatio: "9:16" as const,
+        linesPerScreen: 6,
+      },
+      {
+        ...DEFAULT_DISPLAY_SETTINGS,
+        aspectRatio: "3:4" as const,
+        linesPerScreen: 6,
+      },
+    ]) {
+      const ctxLines = computePreviewContextLines(limitedConfig);
+      expect(ctxLines).toBeGreaterThanOrEqual(MIN_PREVIEW_CONTEXT_LINES);
+      expect(ctxLines).toBeLessThanOrEqual(MAX_PREVIEW_CONTEXT_LINES);
+    }
+  });
+
+  it("computes aligned vertical scroll layout and overflow flags across 0% to 100%", () => {
+    const base = {
+      stageHeightPx: REFERENCE_STAGE_HEIGHT,
+      linesPerScreen: 6,
+      lineHeight: 1.35,
+      readingGuideOffsetPct: 36,
+      textHeightPx: 3600,
+    };
+
+    const atStart = computeCanvasVerticalLayout({ ...base, progress: 0 });
+    expect(atStart.translateY).toBe(-0);
+    expect(atStart.hasOverflowBefore).toBe(false);
+    expect(atStart.hasOverflowAfter).toBe(true);
+
+    const atMid = computeCanvasVerticalLayout({ ...base, progress: 0.5 });
+    expect(atMid.translateY).toBeLessThan(0);
+    expect(atMid.hasOverflowBefore).toBe(true);
+    expect(atMid.hasOverflowAfter).toBe(true);
+
+    const atEnd = computeCanvasVerticalLayout({ ...base, progress: 1 });
+    expect(atEnd.hasOverflowBefore).toBe(true);
+    expect(atEnd.hasOverflowAfter).toBe(false);
+
+    // Paragraph splitting normalizes CRLF and returns empty for blank content
+    expect(splitScriptParagraphs("   \r\n\n  ")).toEqual([]);
+    expect(splitScriptParagraphs("One\r\n\r\nTwo\n\nThree")).toEqual([
+      "One",
+      "Two",
+      "Three",
+    ]);
   });
 });

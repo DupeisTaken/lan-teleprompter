@@ -9,7 +9,12 @@ import {
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from "react";
-import { computeFontSizePx } from "../../shared/display.js";
+import {
+  clampLinesPerScreen,
+  computeCanvasVerticalLayout,
+  computeMinLinesPerScreen,
+  splitScriptParagraphs,
+} from "../../shared/display.js";
 import { clampProgress } from "../../shared/playback.js";
 import type { DisplaySettings, DisplayTheme } from "../../shared/protocol.js";
 import { getFontOption } from "../lib/fonts.js";
@@ -64,6 +69,12 @@ export interface TeleprompterCanvasProps {
    */
   interactionScale?: number;
   onManualSeek?: (progress: number) => void;
+  /**
+   * Optional callbacks used by `TeleprompterStage` to keep out-of-frame Studio
+   * crop continuation layers aligned pixel-for-pixel during resizing and dragging.
+   */
+  onTextHeightChange?: (textHeightPx: number) => void;
+  onDragProgressChange?: (dragProgress: number | null) => void;
   className?: string;
 }
 
@@ -77,6 +88,8 @@ export function TeleprompterCanvas({
   virtualHeight,
   interactionScale = 1,
   onManualSeek,
+  onTextHeightChange,
+  onDragProgressChange,
   className = "",
 }: TeleprompterCanvasProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -179,27 +192,38 @@ export function TeleprompterCanvas({
     };
   }, []);
 
+  useEffect(() => {
+    onTextHeightChange?.(metrics.textHeight);
+  }, [metrics.textHeight, onTextHeightChange]);
+
+  useEffect(() => {
+    onDragProgressChange?.(dragProgress);
+  }, [dragProgress, onDragProgressChange]);
+
   const stageWidth = virtualWidth ?? metrics.viewportWidth;
   const stageHeight = virtualHeight ?? metrics.viewportHeight;
 
   const effectiveProgress = dragProgress ?? progress;
-  const effectiveFontSize = computeFontSizePx(
-    stageHeight,
+  const effectiveLinesPerScreen = clampLinesPerScreen(
     display.linesPerScreen,
-    display.lineHeight,
+    computeMinLinesPerScreen(display),
   );
-  const lineHeightPx = effectiveFontSize * display.lineHeight;
-
   // Align the vertical midpoint of line 1 directly with the side anchors at progress = 0,
   // and the vertical midpoint of the final line directly with the side anchors at progress = 1.
-  const anchorY = (stageHeight * display.readingGuideOffsetPct) / 100;
-  const topSpacerPx = Math.max(0, Math.round(anchorY - lineHeightPx / 2));
-  const bottomSpacerPx = Math.max(
-    0,
-    Math.round(stageHeight - anchorY - lineHeightPx / 2),
-  );
-  const maxScrollPx = Math.max(120, metrics.textHeight - lineHeightPx);
-  const translateY = -(effectiveProgress * maxScrollPx);
+  const {
+    effectiveFontSize,
+    topSpacerPx,
+    bottomSpacerPx,
+    maxScrollPx,
+    translateY,
+  } = computeCanvasVerticalLayout({
+    stageHeightPx: stageHeight,
+    linesPerScreen: effectiveLinesPerScreen,
+    lineHeight: display.lineHeight,
+    readingGuideOffsetPct: display.readingGuideOffsetPct,
+    textHeightPx: metrics.textHeight,
+    progress: effectiveProgress,
+  });
 
   const minStageDim = Math.min(stageWidth, stageHeight);
   const anchorHeightPx = Math.round(
@@ -341,11 +365,7 @@ export function TeleprompterCanvas({
     [onManualSeek],
   );
 
-  const paragraphs = useMemo(() => {
-    const trimmed = content.replace(/\r\n/g, "\n");
-    if (!trimmed.trim()) return [];
-    return trimmed.split(/\n{2,}/);
-  }, [content]);
+  const paragraphs = useMemo(() => splitScriptParagraphs(content), [content]);
 
   return (
     <div
@@ -353,7 +373,7 @@ export function TeleprompterCanvas({
       data-testid="teleprompter-canvas"
       data-fade-depth={display.fadeDepthPct}
       data-font-family={display.fontFamily}
-      data-lines-per-screen={display.linesPerScreen}
+      data-lines-per-screen={effectiveLinesPerScreen}
       onScroll={(e) => {
         if (e.currentTarget.scrollTop !== 0) {
           e.currentTarget.scrollTop = 0;

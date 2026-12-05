@@ -10,6 +10,7 @@ import {
   createStarterSpeakers,
   DEFAULT_DISPLAY_SETTINGS,
 } from "../../src/shared/defaults.js";
+import { computeMinLinesPerScreen } from "../../src/shared/display.js";
 import {
   CONFIG_EXPORT_FORMAT,
   CONFIG_SCHEMA_VERSION,
@@ -499,5 +500,227 @@ describe("StudioWorkspace UI", () => {
       defaultDraft.id,
       guestSpeaker.id,
     );
+  });
+
+  it("enforces dynamic minimum lines/screen in DisplayControls with disabled presets and explanatory hint", async () => {
+    const user = userEvent.setup();
+    const baseClient = createMockClient();
+    const portraitDisplay = {
+      ...baseClient.snapshot!.display,
+      aspectRatio: "9:16" as const,
+      linesPerScreen: 6,
+    };
+    const expectedMin = computeMinLinesPerScreen(portraitDisplay);
+
+    const { rerender } = render(<StudioWorkspace client={baseClient} />);
+    await user.click(screen.getByRole("tab", { name: /Display & Fonts/i }));
+
+    // On default 16:9 (5% margins, 1.35 spacing), all presets are enabled and no constraint hint is shown
+    expect(screen.getByLabelText("Lines per Screen")).toHaveAttribute(
+      "min",
+      "2",
+    );
+    expect(
+      screen.getByRole("button", { name: "3 lines per screen" }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByTestId("lines-per-screen-min-hint"),
+    ).not.toBeInTheDocument();
+
+    // Switch snapshot to narrow 9:16 portrait -> slider & input min rise, presets below floor disable with tooltip + hint
+    const portraitClient = createMockClient({
+      snapshot: {
+        ...baseClient.snapshot!,
+        display: portraitDisplay,
+      },
+    });
+    rerender(<StudioWorkspace client={portraitClient} />);
+
+    expect(screen.getByLabelText("Lines per Screen")).toHaveAttribute(
+      "min",
+      String(expectedMin),
+    );
+    expect(screen.getByLabelText("Exact lines per screen")).toHaveAttribute(
+      "min",
+      String(expectedMin),
+    );
+
+    const preset3 = screen.getByRole("button", { name: "3 lines per screen" });
+    const preset4 = screen.getByRole("button", { name: "4 lines per screen" });
+    const preset5 = screen.getByRole("button", { name: "5 lines per screen" });
+    const preset6 = screen.getByRole("button", { name: "6 lines per screen" });
+    expect(preset3).toBeDisabled();
+    expect(preset4).toBeDisabled();
+    expect(preset5).toBeDisabled();
+    expect(preset6).toBeEnabled();
+    expect(preset3.getAttribute("title")).toContain("at least 1 word per line");
+
+    const hint = screen.getByTestId("lines-per-screen-min-hint");
+    expect(hint).toHaveTextContent(`Min ${expectedMin} lines/screen`);
+    expect(hint).toHaveTextContent("9:16");
+
+    // Typing a below-minimum value and blurring clamps up to the legible minimum
+    const exactInput = screen.getByLabelText("Exact lines per screen");
+    fireEvent.focus(exactInput);
+    fireEvent.change(exactInput, { target: { value: "3" } });
+    expect(portraitClient.updateDisplay).not.toHaveBeenCalled();
+    fireEvent.blur(exactInput);
+    expect(portraitClient.updateDisplay).toHaveBeenCalledWith({
+      linesPerScreen: expectedMin,
+    });
+  });
+
+  it("renders faded, unmirrored out-of-frame crop continuation above and below Studio Preview only when limited words fit on screen", () => {
+    const scrollHeightSpy = vi
+      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+      .mockReturnValue(3600);
+
+    try {
+      const baseClient = createMockClient();
+      const { rerender } = render(<StudioWorkspace client={baseClient} />);
+
+      // Default 16:9 @ 6 lines fits plenty of words -> crop bleed hidden
+      expect(
+        screen.queryByTestId("studio-preview-context-before"),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("studio-preview-context-after"),
+      ).not.toBeInTheDocument();
+
+      // Portrait 9:16 @ 6 lines with Mirror X/Y enabled at progress = 0 -> faded crop bleed above & below
+      const portraitAtStart = createMockClient({
+        snapshot: {
+          ...baseClient.snapshot!,
+          display: {
+            ...baseClient.snapshot!.display,
+            aspectRatio: "9:16",
+            linesPerScreen: 6,
+            mirrorHorizontal: true,
+            mirrorVertical: true,
+          },
+          playback: {
+            ...baseClient.snapshot!.playback,
+            anchorProgress: 0,
+          },
+        },
+      });
+      rerender(<StudioWorkspace client={portraitAtStart} />);
+
+      const previewScreen = screen.getByTestId("studio-preview-screen");
+      const beforeStrip = screen.getByTestId("studio-preview-context-before");
+      const afterStrip = screen.getByTestId("studio-preview-context-after");
+
+      // Exact crop-width alignment above and below the preview frame, auto-scaled for ~2-4 lines each side
+      expect(beforeStrip.style.width).toBe(previewScreen.style.width);
+      expect(afterStrip.style.width).toBe(previewScreen.style.width);
+      const startBeforeHeight = beforeStrip.style.height;
+      const startAfterHeight = afterStrip.style.height;
+      expect(parseFloat(startBeforeHeight)).toBeGreaterThan(40);
+      expect(parseFloat(startAfterHeight)).toBeGreaterThan(40);
+      const renderedContextLines = Number(
+        beforeStrip.getAttribute("data-context-lines"),
+      );
+      expect(renderedContextLines).toBeGreaterThanOrEqual(2);
+      expect(renderedContextLines).toBeLessThanOrEqual(4);
+      expect(afterStrip.getAttribute("data-context-lines")).toBe(
+        beforeStrip.getAttribute("data-context-lines"),
+      );
+
+      expect(beforeStrip).toHaveAttribute("data-empty", "true");
+      expect(afterStrip).toHaveAttribute("data-empty", "false");
+      expect(beforeStrip.style.maskImage).toContain(
+        "linear-gradient(to bottom",
+      );
+      expect(afterStrip.style.maskImage).toContain("linear-gradient(to bottom");
+
+      // Outer crop continuation stays unmirrored even while the inner teleprompter stage is mirrored,
+      // and the inside-frame edge bridge stays disabled while mirrored so upright text never collides with mirrored text
+      expect(beforeStrip.innerHTML).not.toContain("scale(-1");
+      expect(afterStrip.innerHTML).not.toContain("scale(-1");
+      expect(
+        screen.getByTestId("teleprompter-fade-layer").style.transform,
+      ).toBe("scale(-1, -1)");
+      expect(
+        screen.queryByTestId("studio-preview-context-bridge-top"),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("studio-preview-context-bridge-bottom"),
+      ).not.toBeInTheDocument();
+
+      // Unmirrored limited-word layout activates the seamless edge-fade bridge across the crop boundary
+      const unmirroredPortraitMid = createMockClient({
+        snapshot: {
+          ...portraitAtStart.snapshot!,
+          display: {
+            ...portraitAtStart.snapshot!.display,
+            mirrorHorizontal: false,
+            mirrorVertical: false,
+          },
+          playback: {
+            ...portraitAtStart.snapshot!.playback,
+            anchorProgress: 0.5,
+          },
+        },
+      });
+      rerender(<StudioWorkspace client={unmirroredPortraitMid} />);
+      expect(
+        screen.getByTestId("studio-preview-context-bridge-top"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId("studio-preview-context-bridge-bottom"),
+      ).toBeInTheDocument();
+
+      // Mid-script (progress = 0.5) -> both above & below overflow have content with unchanged frame geometry
+      const portraitAtMid = createMockClient({
+        snapshot: {
+          ...portraitAtStart.snapshot!,
+          playback: {
+            ...portraitAtStart.snapshot!.playback,
+            anchorProgress: 0.5,
+          },
+        },
+      });
+      rerender(<StudioWorkspace client={portraitAtMid} />);
+
+      expect(
+        screen.getByTestId("studio-preview-context-before"),
+      ).toHaveAttribute("data-empty", "false");
+      expect(
+        screen.getByTestId("studio-preview-context-after"),
+      ).toHaveAttribute("data-empty", "false");
+      expect(
+        screen.getByTestId("studio-preview-context-before").style.height,
+      ).toBe(startBeforeHeight);
+      expect(
+        screen.getByTestId("studio-preview-context-after").style.height,
+      ).toBe(startAfterHeight);
+
+      // End of script (progress = 1) -> above has content, below empties with zero vertical jump
+      const portraitAtEnd = createMockClient({
+        snapshot: {
+          ...portraitAtStart.snapshot!,
+          playback: {
+            ...portraitAtStart.snapshot!.playback,
+            anchorProgress: 1,
+          },
+        },
+      });
+      rerender(<StudioWorkspace client={portraitAtEnd} />);
+
+      expect(
+        screen.getByTestId("studio-preview-context-before"),
+      ).toHaveAttribute("data-empty", "false");
+      expect(
+        screen.getByTestId("studio-preview-context-after"),
+      ).toHaveAttribute("data-empty", "true");
+      expect(
+        screen.getByTestId("studio-preview-context-before").style.height,
+      ).toBe(startBeforeHeight);
+      expect(
+        screen.getByTestId("studio-preview-context-after").style.height,
+      ).toBe(startAfterHeight);
+    } finally {
+      scrollHeightSpy.mockRestore();
+    }
   });
 });

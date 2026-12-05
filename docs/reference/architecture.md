@@ -10,7 +10,7 @@ local network.
 | Path                     | Responsibility                                                                                                |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `src/shared/protocol.ts` | Zod schemas and TypeScript types for drafts, display settings, playback state, WS/REST I/O                    |
-| `src/shared/display.ts`  | Pure lines-per-screen typography math, aspect-ratio presets/clamping, and virtual stage geometry              |
+| `src/shared/display.ts`  | Pure lines-per-screen typography math, legible minimum bounds, aspect-ratio/stage geometry, and scroll layout |
 | `src/shared/playback.ts` | Deterministic progress interpolation, anchor rebasing, play/pause/manual/seek transitions                     |
 | `src/shared/pace.ts`     | Word-length, syllable, script (Latin/CJK/RTL/Indic), number, and pause-aware pace analysis (`analyzeSpeech`)  |
 | `src/shared/defaults.ts` | Default display settings, default playback state, calibration passages, starter drafts                        |
@@ -175,7 +175,14 @@ display typography across LAN peers:
   `fontSize = stageHeight / (linesPerScreen * lineHeight)`. Because typography
   scales directly with viewport height rather than raw CSS pixels, 1080p, 1440p,
   4K, and DPI-scaled displays show the same physical text proportions and line
-  count. Legacy `fontSizePx` configs are migrated automatically on load/import.
+  count. `computeMinLinesPerScreen()` enforces a deterministic floor (based on
+  aspect ratio, `horizontalPaddingPct`, and `lineHeight`) inside
+  `DisplaySettingsSchema` so every allowed configuration fits at least ~1
+  average word per line without shredding words mid-word; switching to narrower
+  aspect ratios, widening margins, or tightening line spacing automatically
+  clamps `linesPerScreen` up to this floor, and `DisplayControls` reflects it
+  with dynamic slider/input bounds, disabled presets, and an inline hint. Legacy
+  `fontSizePx` configs are migrated automatically on load/import.
 - **`aspectRatio`** (`"16:9"`, `"16:10"`, `"4:3"`, `"21:9"`, `"9:16"`, `"3:4"`,
   or `"custom"` with `customAspectWidth` / `customAspectHeight`): Drives the
   shared aspect-locked virtual stage (`TeleprompterStage`) rendered by both the
@@ -185,6 +192,18 @@ display typography across LAN peers:
   monitors, or cleanly letterboxed/pillarboxed on mismatched screens) so line
   wraps, margins (`2–28%`), side anchors, mirroring, fade depth, and scroll
   position stay identical between preview and display.
+- **Controller-only Studio preview crop continuation**: When the active display
+  configuration fits a limited number of words on screen
+  (`shouldShowPreviewContext`, e.g., large text / low `linesPerScreen` or
+  portrait `9:16` / `3:4` frames), `StudioPreviewPane` enables
+  `showOverflowContext` on `TeleprompterStage`, auto-scaling the preview frame
+  via `computePreviewContextLines` to reserve ~2–4 faded, unmirrored script
+  lines both above and below the crop window at the exact same scale, width,
+  margins, and scroll offset (`computeCanvasVerticalLayout`). A complementary
+  edge-fade bridge eliminates blackout gaps across the crop border when
+  unmirrored while keeping `TeleprompterCanvas` identical to `/display`, hides
+  the outer bleed automatically when plenty of words fit on screen, and never
+  renders it on `/display`.
 - **`fontFamily`**: `"system-sans"` (`IBM Plex Sans`), `"hyperlegible"`
   (`Atkinson Hyperlegible Next Variable`), `"cjk-sans"` (native CJK optical
   stack with `line-break: strict`), `"editorial-serif"` (`Source Serif 4
