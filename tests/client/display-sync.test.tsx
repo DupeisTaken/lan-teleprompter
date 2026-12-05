@@ -219,6 +219,42 @@ describe("Preview and Display parity", () => {
     }
   });
 
+  it("keeps faded preceding and upcoming context strips controller-only and never renders them on /display", () => {
+    const portraitMidSnap = createSnapshot(
+      {
+        aspectRatio: "9:16",
+        linesPerScreen: 6,
+        mirrorHorizontal: true,
+      },
+      { anchorProgress: 0.45 },
+    );
+    const client = createMockClient(portraitMidSnap);
+
+    const studioView = render(<StudioWorkspace client={client} />);
+    const displayView = render(<DisplayWorkspace client={client} />);
+
+    expect(
+      within(studioView.container).getByTestId("studio-preview-context-before"),
+    ).toBeInTheDocument();
+    expect(
+      within(studioView.container).getByTestId("studio-preview-context-after"),
+    ).toBeInTheDocument();
+
+    expect(
+      within(displayView.container).queryByTestId(
+        "studio-preview-context-before",
+      ),
+    ).not.toBeInTheDocument();
+    expect(
+      within(displayView.container).queryByTestId(
+        "studio-preview-context-after",
+      ),
+    ).not.toBeInTheDocument();
+
+    studioView.unmount();
+    displayView.unmount();
+  });
+
   it("fits Display edge-to-edge on matching viewports and conforms strictly to configured aspect ratio on mismatched viewports", () => {
     const clientWidthSpy = vi.spyOn(
       HTMLElement.prototype,

@@ -7,6 +7,7 @@ import {
   createTeleprompterServer,
   type TeleprompterServerInstance,
 } from "../../src/server/app.js";
+import { computeMinLinesPerScreen } from "../../src/shared/display.js";
 import {
   CONFIG_EXPORT_FORMAT,
   CONFIG_SCHEMA_VERSION,
@@ -182,6 +183,23 @@ describe("LAN server HTTP + WebSocket synchronization", () => {
       (s) => s.display.fadeDepthPct === 35 && s.display.mirrorHorizontal,
     );
     expect(displaySnap.display.fadeDepthPct).toBe(35);
+
+    // Switching to 9:16 with large text (3 lines/screen) clamps to the legible >=1 word/line minimum across LAN peers
+    controller.send({
+      type: "display:update",
+      patch: { aspectRatio: "9:16", linesPerScreen: 3 },
+    });
+    const expectedPortraitMin = computeMinLinesPerScreen({
+      aspectRatio: "9:16",
+      horizontalPaddingPct: displaySnap.display.horizontalPaddingPct,
+      lineHeight: displaySnap.display.lineHeight,
+    });
+    const clampedSnap = await display.waitForSnapshot(
+      (s) =>
+        s.display.aspectRatio === "9:16" &&
+        s.display.linesPerScreen === expectedPortraitMin,
+    );
+    expect(clampedSnap.display.linesPerScreen).toBe(expectedPortraitMin);
 
     // Clock sync ping -> pong
     controller.send({ type: "ping", clientSentAtMs: 123456 });

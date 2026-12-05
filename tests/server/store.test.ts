@@ -3,7 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { TeleprompterStore } from "../../src/server/store.js";
-import { legacyFontSizePxToLinesPerScreen } from "../../src/shared/display.js";
+import {
+  computeMinLinesPerScreen,
+  legacyFontSizePxToLinesPerScreen,
+} from "../../src/shared/display.js";
 import {
   CONFIG_EXPORT_FORMAT,
   CONFIG_SCHEMA_VERSION,
@@ -421,5 +424,45 @@ describe("TeleprompterStore", () => {
     expect(reloadedTarget.getDisplaySettings().textDirection).toBe("rtl");
     expect(reloadedTarget.getActiveDraft().title).toBe("Closing Remarks");
     expect(reloadedTarget.getActiveDraft().speakerId).toBe(panelist.id);
+  });
+
+  it("clamps linesPerScreen to the legible minimum when switching to narrow aspect ratios, widening margins, or tightening line spacing", async () => {
+    const filePath = await createTempDataPath();
+    const store = new TeleprompterStore(filePath);
+    await store.load();
+
+    // Large text on 16:9 (valid on 16:9)
+    await store.updateDisplay({ linesPerScreen: 3 });
+    expect(store.getDisplaySettings().linesPerScreen).toBe(3);
+
+    // Switching to narrow 9:16 automatically clamps linesPerScreen up to >= 1 word/line
+    const portraitDisplay = await store.updateDisplay({ aspectRatio: "9:16" });
+    const expectedPortraitMin = computeMinLinesPerScreen({
+      aspectRatio: "9:16",
+      horizontalPaddingPct: portraitDisplay.horizontalPaddingPct,
+      lineHeight: portraitDisplay.lineHeight,
+    });
+    expect(portraitDisplay.linesPerScreen).toBe(expectedPortraitMin);
+    expect(portraitDisplay.linesPerScreen).toBeGreaterThan(3);
+
+    // Widening margins and tightening line spacing raises the floor further
+    const tighterDisplay = await store.updateDisplay({
+      horizontalPaddingPct: 24,
+      lineHeight: 1.1,
+    });
+    const expectedTighterMin = computeMinLinesPerScreen({
+      aspectRatio: "9:16",
+      horizontalPaddingPct: 24,
+      lineHeight: 1.1,
+    });
+    expect(tighterDisplay.linesPerScreen).toBe(expectedTighterMin);
+    expect(tighterDisplay.linesPerScreen).toBeGreaterThan(expectedPortraitMin);
+
+    // Clamped value persists cleanly across reloads
+    const reloaded = new TeleprompterStore(filePath);
+    await reloaded.load();
+    expect(reloaded.getDisplaySettings().linesPerScreen).toBe(
+      expectedTighterMin,
+    );
   });
 });

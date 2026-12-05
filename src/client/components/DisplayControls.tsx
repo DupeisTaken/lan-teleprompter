@@ -12,6 +12,8 @@ import {
   MIN_LINE_HEIGHT,
   MIN_LINES_PER_SCREEN,
   clampLinesPerScreen,
+  computeMinLinesPerScreen,
+  formatAspectRatioLabel,
   formatLinesPerScreen,
 } from "../../shared/display.js";
 import {
@@ -47,16 +49,29 @@ export function DisplayControls({
   activeSpeakerName,
   onUpdateDisplay,
 }: DisplayControlsProps) {
+  const minLinesPerScreen = computeMinLinesPerScreen(display);
+  const effectiveLinesPerScreen = clampLinesPerScreen(
+    display.linesPerScreen,
+    minLinesPerScreen,
+  );
+  const minLinesConstrained = minLinesPerScreen > MIN_LINES_PER_SCREEN;
+  const aspectLabel = formatAspectRatioLabel(
+    display.aspectRatio,
+    display.customAspectWidth,
+    display.customAspectHeight,
+  );
+  const formattedMinLines = formatLinesPerScreen(minLinesPerScreen);
+
   const [linesInput, setLinesInput] = useState(() =>
-    formatLinesPerScreen(display.linesPerScreen),
+    formatLinesPerScreen(effectiveLinesPerScreen),
   );
   const [editingLines, setEditingLines] = useState(false);
 
   useEffect(() => {
     if (!editingLines) {
-      setLinesInput(formatLinesPerScreen(display.linesPerScreen));
+      setLinesInput(formatLinesPerScreen(effectiveLinesPerScreen));
     }
-  }, [display.linesPerScreen, editingLines]);
+  }, [effectiveLinesPerScreen, editingLines]);
 
   const handleLinesInputChange = (raw: string) => {
     setLinesInput(raw);
@@ -64,7 +79,7 @@ export function DisplayControls({
     if (
       raw.trim() !== "" &&
       Number.isFinite(parsed) &&
-      parsed >= MIN_LINES_PER_SCREEN &&
+      parsed >= minLinesPerScreen &&
       parsed <= MAX_LINES_PER_SCREEN
     ) {
       onUpdateDisplay({ linesPerScreen: Math.round(parsed * 100) / 100 });
@@ -75,10 +90,11 @@ export function DisplayControls({
     setEditingLines(false);
     const parsed = Number(linesInput);
     if (linesInput.trim() === "" || !Number.isFinite(parsed)) {
-      setLinesInput(formatLinesPerScreen(display.linesPerScreen));
+      setLinesInput(formatLinesPerScreen(effectiveLinesPerScreen));
       return;
     }
-    const clamped = Math.round(clampLinesPerScreen(parsed) * 100) / 100;
+    const clamped =
+      Math.round(clampLinesPerScreen(parsed, minLinesPerScreen) * 100) / 100;
     setLinesInput(formatLinesPerScreen(clamped));
     if (clamped !== display.linesPerScreen) {
       onUpdateDisplay({ linesPerScreen: clamped });
@@ -123,7 +139,7 @@ export function DisplayControls({
               type="number"
               inputMode="decimal"
               aria-label="Exact lines per screen"
-              min={MIN_LINES_PER_SCREEN}
+              min={minLinesPerScreen}
               max={MAX_LINES_PER_SCREEN}
               step="any"
               value={linesInput}
@@ -135,7 +151,7 @@ export function DisplayControls({
                   e.currentTarget.blur();
                 } else if (e.key === "Escape") {
                   setEditingLines(false);
-                  setLinesInput(formatLinesPerScreen(display.linesPerScreen));
+                  setLinesInput(formatLinesPerScreen(effectiveLinesPerScreen));
                   e.currentTarget.blur();
                 }
               }}
@@ -148,35 +164,53 @@ export function DisplayControls({
         <input
           id="display-lines-per-screen"
           type="range"
-          min={MIN_LINES_PER_SCREEN}
+          min={minLinesPerScreen}
           max={MAX_LINES_PER_SCREEN}
           step={0.1}
-          value={display.linesPerScreen}
+          value={effectiveLinesPerScreen}
           onChange={(e) =>
-            onUpdateDisplay({ linesPerScreen: Number(e.target.value) })
+            onUpdateDisplay({
+              linesPerScreen: clampLinesPerScreen(
+                Number(e.target.value),
+                minLinesPerScreen,
+              ),
+            })
           }
           className="studio-range w-full"
         />
 
         <div className="flex justify-between text-[10px] text-zinc-500">
-          <span>Larger text ({MIN_LINES_PER_SCREEN})</span>
+          <span>Larger text ({formattedMinLines})</span>
           <span>More lines ({MAX_LINES_PER_SCREEN})</span>
         </div>
 
         <div className="grid grid-cols-6 gap-1">
           {LINES_PER_SCREEN_PRESETS.map((lines) => {
-            const active = Math.abs(display.linesPerScreen - lines) < 0.005;
+            const isDisabled = lines < minLinesPerScreen;
+            const active =
+              !isDisabled && Math.abs(effectiveLinesPerScreen - lines) < 0.005;
+            const presetTitle = isDisabled
+              ? `Requires at least ${formattedMinLines} lines/screen for ${aspectLabel} (${display.horizontalPaddingPct}% margins, ${display.lineHeight.toFixed(2)} spacing) to fit at least 1 word per line`
+              : `${lines} lines per screen`;
             return (
               <button
                 key={lines}
                 type="button"
+                disabled={isDisabled}
+                title={presetTitle}
                 aria-pressed={active}
                 aria-label={`${lines} lines per screen`}
-                onClick={() => onUpdateDisplay({ linesPerScreen: lines })}
+                onClick={() => {
+                  if (!isDisabled) {
+                    onUpdateDisplay({ linesPerScreen: lines });
+                  }
+                }}
                 className={`rounded border py-1 font-mono text-[11px] tabular-nums transition ${
-                  active
-                    ? "border-zinc-200 bg-zinc-100 font-semibold text-zinc-950"
-                    : "border-[#262934] bg-[#15171d] text-zinc-300 hover:border-zinc-500 hover:text-white"
+                  isDisabled
+                    ? "cursor-not-allowed border-[#1e2029] bg-[#101217] text-zinc-600 opacity-55"
+                    : active
+                      ? "border-zinc-200 bg-zinc-100 font-semibold text-zinc-950"
+                      : "border-[#262934] bg-[#15171d] text-zinc-300 hover:border-zinc-500 hover:text-white"
                 }`}
               >
                 {lines}
@@ -184,6 +218,18 @@ export function DisplayControls({
             );
           })}
         </div>
+
+        {minLinesConstrained && (
+          <p
+            data-testid="lines-per-screen-min-hint"
+            className="text-[10px] leading-snug text-zinc-500"
+          >
+            Min {formattedMinLines} lines/screen for {aspectLabel} (
+            {display.horizontalPaddingPct}% margins,{" "}
+            {display.lineHeight.toFixed(2)} spacing) so each line fits at least
+            1 word on average.
+          </p>
+        )}
       </div>
 
       {/* Screen Aspect Ratio */}

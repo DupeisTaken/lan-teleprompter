@@ -9,6 +9,7 @@ import {
   MIN_HORIZONTAL_PADDING_PCT,
   MIN_LINE_HEIGHT,
   MIN_LINES_PER_SCREEN,
+  computeMinLinesPerScreen,
   legacyFontSizePxToLinesPerScreen,
 } from "./display.js";
 
@@ -114,10 +115,18 @@ const DisplaySettingsBaseSchema = z.object({
     .default(9),
 });
 
-export const DisplaySettingsSchema = z.preprocess(
-  migrateLegacyDisplaySettings,
-  DisplaySettingsBaseSchema,
-);
+export const DisplaySettingsSchema = z
+  .preprocess(migrateLegacyDisplaySettings, DisplaySettingsBaseSchema)
+  .transform((settings) => {
+    const minLines = computeMinLinesPerScreen(settings);
+    if (settings.linesPerScreen >= minLines) {
+      return settings;
+    }
+    return {
+      ...settings,
+      linesPerScreen: minLines,
+    };
+  });
 
 export type DisplaySettings = z.infer<typeof DisplaySettingsBaseSchema>;
 

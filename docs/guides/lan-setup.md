@@ -184,12 +184,22 @@ All display settings sync live across connected clients and persist to disk:
   direct decimal input such as `4.25`, default `6`, presets `3 / 4 / 5 / 6 / 8 / 12`)
   — sizes text automatically relative to screen height so 1080p, 1440p, and 4K
   displays render the exact same number of lines and physical text scale (for a
-  27" screen at 7–8 m, `3.5–5` lines per screen fills the display cleanly)
+  27" screen at 7–8 m, `3.5–5` lines per screen fills the display cleanly). A
+  dynamic minimum prevents configurations that would fit fewer than ~1 word per
+  line on average (for example, narrow `9:16` frames or wide side margins with
+  very large text), automatically clamping `Lines per Screen` and disabling
+  presets below the legible floor with an explanatory hint.
 - **Screen Aspect Ratio**: `16:9` (default), `16:10`, `4:3`, `21:9`, `9:16`,
   `3:4`, or `Custom` (`W:H`) — shapes both the Studio right-hand preview and the
   dedicated `/display` screen to the same virtual stage with identical line
   breaks, margins, anchors, and scroll position (fitting edge-to-edge on
-  matching monitors or cleanly letterboxing/pillarboxing on mismatched screens)
+  matching monitors or cleanly letterboxing/pillarboxing on mismatched screens).
+  When a configuration fits only a limited number of words on screen (such as
+  very large text or portrait `9:16` / `3:4` layouts), the Studio preview
+  automatically scales the crop frame to reveal ~2–4 faded, unmirrored lines of
+  script both above and below the preview frame so it acts like a continuous
+  crop window over the teleprompter; this outer bleed is never shown on
+  `/display` and hides automatically when plenty of words already fit on screen.
 - **Line Spacing**: `1.05–2.20` (default `1.35`)
 - **Side Margins**: `2–28%` (default `5%`) — text spans the full display width
   minus your chosen side margins

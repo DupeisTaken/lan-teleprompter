@@ -12,8 +12,11 @@ import {
   ASPECT_RATIO_OPTIONS,
   MAX_CUSTOM_ASPECT,
   MIN_CUSTOM_ASPECT,
+  clampLinesPerScreen,
+  computeMinLinesPerScreen,
   formatAspectRatioLabel,
   formatLinesPerScreen,
+  shouldShowPreviewContext,
 } from "../../shared/display.js";
 import {
   analyzeSpeech,
@@ -61,6 +64,20 @@ export function StudioPreviewPane({
     snapshot.display.customAspectWidth,
     snapshot.display.customAspectHeight,
   );
+  const effectiveLinesPerScreen = clampLinesPerScreen(
+    snapshot.display.linesPerScreen,
+    computeMinLinesPerScreen(snapshot.display),
+  );
+  const showOverflowContext =
+    snapshot.liveContent.trim().length > 0 &&
+    shouldShowPreviewContext({
+      aspectRatio: snapshot.display.aspectRatio,
+      customAspectWidth: snapshot.display.customAspectWidth,
+      customAspectHeight: snapshot.display.customAspectHeight,
+      horizontalPaddingPct: snapshot.display.horizontalPaddingPct,
+      lineHeight: snapshot.display.lineHeight,
+      linesPerScreen: effectiveLinesPerScreen,
+    });
 
   const handleFullscreen = () => {
     const el = containerRef.current;
@@ -202,10 +219,15 @@ export function StudioPreviewPane({
         manualMode={snapshot.playback.manualMode}
         onManualSeek={onManualSeek}
         mattePadding="responsive"
+        showOverflowContext={showOverflowContext}
         defaultContainerSize={{ width: 640, height: 360 }}
         screenTestId="studio-preview-screen"
         matteClassName="min-h-[260px] bg-[#050608]"
-        frameClassName="rounded-[3px] shadow-[0_14px_40px_rgba(0,0,0,0.72)] ring-1 ring-[#2b303c]"
+        frameClassName={
+          showOverflowContext
+            ? "ring-1 ring-[#3d4456]/55"
+            : "rounded-[3px] shadow-[0_14px_40px_rgba(0,0,0,0.72)] ring-1 ring-[#2b303c]"
+        }
       />
 
       {/* Preview screen aspect ratio & geometry strip */}
@@ -215,7 +237,7 @@ export function StudioPreviewPane({
           <span className="text-zinc-300">{aspectLabel}</span>
           <span className="text-zinc-700">·</span>
           <span>
-            {formatLinesPerScreen(snapshot.display.linesPerScreen)} lines/screen
+            {formatLinesPerScreen(effectiveLinesPerScreen)} lines/screen
           </span>
         </div>
 
