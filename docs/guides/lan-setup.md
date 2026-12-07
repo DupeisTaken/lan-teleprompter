@@ -136,6 +136,11 @@ Every speaker can keep their own saved pace, font, and formatting settings:
   also scrub directly at any time via the **Manual Scroll Position** slider, the
   **Up / Down** nudge buttons (±6%), or by dragging / using the mouse wheel
   directly over the teleprompter preview or `/display` canvas.
+- **Line & screen stepping** (when focus is outside text inputs and modals) —
+  Press `Enter` to advance by **1 line** (`Shift+Enter` moves back 1 line) or
+  `Ctrl+Enter` / `Cmd+Enter` to jump to the **next screen** (`Ctrl+Shift+Enter`
+  / `Cmd+Shift+Enter` moves back 1 screen), synchronized across all connected
+  displays.
 - **Top** — Resets scroll progress to `0%` and pauses playback.
 - **Scrolling Speed (WPM)** — Range `40–320` WPM (default `135` WPM) with `±5`
   stepper buttons, a continuous slider, and four presets: **Slow (100)**,
@@ -227,16 +232,18 @@ Open `/display` on a dedicated tablet, laptop, or teleprompter monitor.
 
 ### Display keyboard and clicker shortcuts
 
-| Key          | Action                                |
-| ------------ | ------------------------------------- |
-| `Space`      | Play / Pause synchronized auto-scroll |
-| `ArrowUp`    | Nudge script up (`-4%`)               |
-| `ArrowDown`  | Nudge script down (`+4%`)             |
-| `ArrowRight` | Increase scrolling speed by `+5` WPM  |
-| `ArrowLeft`  | Decrease scrolling speed by `-5` WPM  |
-| `R`          | Reset script to top (`0%`) and pause  |
-| `M`          | Toggle horizontal mirror (`Mirror X`) |
-| `F`          | Toggle browser fullscreen mode        |
+| Key                               | Action                                        |
+| --------------------------------- | --------------------------------------------- |
+| `Space`                           | Play / Pause synchronized auto-scroll         |
+| `Enter` / `Shift+Enter`           | Move forward / backward by 1 line             |
+| `Ctrl+Enter` / `Ctrl+Shift+Enter` | Move to next / previous screen (`Cmd` on Mac) |
+| `ArrowUp`                         | Nudge script up (`-4%`)                       |
+| `ArrowDown`                       | Nudge script down (`+4%`)                     |
+| `ArrowRight`                      | Increase scrolling speed by `+5` WPM          |
+| `ArrowLeft`                       | Decrease scrolling speed by `-5` WPM          |
+| `R`                               | Reset script to top (`0%`) and pause          |
+| `M`                               | Toggle horizontal mirror (`Mirror X`)         |
+| `F`                               | Toggle browser fullscreen mode                |
 
 ## Troubleshooting
 

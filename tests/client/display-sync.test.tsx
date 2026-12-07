@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, within } from "@testing-library/react";
+import { act, fireEvent, render, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DisplayWorkspace } from "../../src/client/components/DisplayPage.js";
@@ -14,6 +14,10 @@ import {
   createStarterSpeakers,
   DEFAULT_DISPLAY_SETTINGS,
 } from "../../src/shared/defaults.js";
+import {
+  REFERENCE_STAGE_HEIGHT,
+  computeScrollStepProgress,
+} from "../../src/shared/display.js";
 import {
   CONFIG_EXPORT_FORMAT,
   CONFIG_SCHEMA_VERSION,
@@ -310,6 +314,62 @@ describe("Preview and Display parity", () => {
     expect(displayScreen).toHaveAttribute("data-virtual-height", "1080");
     expect(parseFloat(displayScreen.style.width)).toBeCloseTo(1000, 2);
     expect(parseFloat(displayScreen.style.height)).toBeCloseTo(428.57, 2);
+  });
+
+  it("moves Display by 1 line on Enter and by 1 screen on Ctrl+Enter using identical stage geometry", () => {
+    const scrollHeightSpy = vi
+      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+      .mockReturnValue(4320);
+
+    try {
+      const snapshot = createSnapshot({ linesPerScreen: 4, lineHeight: 1.5 });
+      const client = createMockClient(snapshot);
+      const view = render(<DisplayWorkspace client={client} />);
+
+      const expected = computeScrollStepProgress({
+        stageHeightPx: REFERENCE_STAGE_HEIGHT,
+        linesPerScreen: 4,
+        lineHeight: 1.5,
+        textHeightPx: 4320,
+      });
+
+      fireEvent.keyDown(window, { key: "Enter", code: "Enter" });
+      expect(client.nudgeProgress).toHaveBeenLastCalledWith(
+        expected.lineDeltaProgress,
+      );
+
+      fireEvent.keyDown(window, {
+        key: "Enter",
+        code: "Enter",
+        ctrlKey: true,
+      });
+      expect(client.nudgeProgress).toHaveBeenLastCalledWith(
+        expected.screenDeltaProgress,
+      );
+
+      fireEvent.keyDown(window, {
+        key: "Enter",
+        code: "Enter",
+        shiftKey: true,
+      });
+      expect(client.nudgeProgress).toHaveBeenLastCalledWith(
+        -expected.lineDeltaProgress,
+      );
+
+      fireEvent.keyDown(window, {
+        key: "Enter",
+        code: "Enter",
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(client.nudgeProgress).toHaveBeenLastCalledWith(
+        -expected.screenDeltaProgress,
+      );
+
+      view.unmount();
+    } finally {
+      scrollHeightSpy.mockRestore();
+    }
   });
 });
 

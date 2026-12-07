@@ -10,7 +10,11 @@ import {
   createStarterSpeakers,
   DEFAULT_DISPLAY_SETTINGS,
 } from "../../src/shared/defaults.js";
-import { computeMinLinesPerScreen } from "../../src/shared/display.js";
+import {
+  REFERENCE_STAGE_HEIGHT,
+  computeMinLinesPerScreen,
+  computeScrollStepProgress,
+} from "../../src/shared/display.js";
 import {
   CONFIG_EXPORT_FORMAT,
   CONFIG_SCHEMA_VERSION,
@@ -719,6 +723,138 @@ describe("StudioWorkspace UI", () => {
       expect(
         screen.getByTestId("studio-preview-context-after").style.height,
       ).toBe(startAfterHeight);
+    } finally {
+      scrollHeightSpy.mockRestore();
+    }
+  });
+
+  it("steps by 1 line on Enter and by 1 screen on Ctrl+Enter (with Shift reverse) while ignoring form inputs and open modals", async () => {
+    const user = userEvent.setup();
+    const scrollHeightSpy = vi
+      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+      .mockReturnValue(3600);
+
+    try {
+      const client = createMockClient();
+      render(<StudioWorkspace client={client} />);
+
+      const expected = computeScrollStepProgress({
+        stageHeightPx: REFERENCE_STAGE_HEIGHT,
+        linesPerScreen: client.snapshot!.display.linesPerScreen,
+        lineHeight: client.snapshot!.display.lineHeight,
+        textHeightPx: 3600,
+      });
+
+      // Enter moves forward 1 line
+      fireEvent.keyDown(window, { key: "Enter", code: "Enter" });
+      expect(client.nudgeProgress).toHaveBeenLastCalledWith(
+        expected.lineDeltaProgress,
+      );
+
+      // NumpadEnter also moves forward 1 line
+      fireEvent.keyDown(window, { key: "Enter", code: "NumpadEnter" });
+      expect(client.nudgeProgress).toHaveBeenLastCalledWith(
+        expected.lineDeltaProgress,
+      );
+
+      // Ctrl+Enter moves forward 1 full screen
+      fireEvent.keyDown(window, {
+        key: "Enter",
+        code: "Enter",
+        ctrlKey: true,
+      });
+      expect(client.nudgeProgress).toHaveBeenLastCalledWith(
+        expected.screenDeltaProgress,
+      );
+
+      // Cmd+Enter (macOS) also moves forward 1 full screen
+      fireEvent.keyDown(window, {
+        key: "Enter",
+        code: "Enter",
+        metaKey: true,
+      });
+      expect(client.nudgeProgress).toHaveBeenLastCalledWith(
+        expected.screenDeltaProgress,
+      );
+
+      // Shift+Enter moves backward 1 line; Ctrl+Shift+Enter moves backward 1 screen
+      fireEvent.keyDown(window, {
+        key: "Enter",
+        code: "Enter",
+        shiftKey: true,
+      });
+      expect(client.nudgeProgress).toHaveBeenLastCalledWith(
+        -expected.lineDeltaProgress,
+      );
+
+      fireEvent.keyDown(window, {
+        key: "Enter",
+        code: "Enter",
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(client.nudgeProgress).toHaveBeenLastCalledWith(
+        -expected.screenDeltaProgress,
+      );
+
+      const callsBeforeGuards = (
+        client.nudgeProgress as ReturnType<typeof vi.fn>
+      ).mock.calls.length;
+
+      // Holding Ctrl+Enter (repeat: true) does not repeatedly skip multiple screens
+      fireEvent.keyDown(window, {
+        key: "Enter",
+        code: "Enter",
+        ctrlKey: true,
+        repeat: true,
+      });
+      // Alt+Enter is ignored
+      fireEvent.keyDown(window, {
+        key: "Enter",
+        code: "Enter",
+        altKey: true,
+      });
+      expect(client.nudgeProgress).toHaveBeenCalledTimes(callsBeforeGuards);
+
+      // Pressing Enter/Ctrl+Enter inside script textarea or title input does not nudge
+      const titleInput = screen.getByLabelText(/^Title/i);
+      fireEvent.keyDown(titleInput, { key: "Enter", code: "Enter" });
+      fireEvent.keyDown(titleInput, {
+        key: "Enter",
+        code: "Enter",
+        ctrlKey: true,
+      });
+      const scriptTextarea = screen.getByLabelText(/Script/i);
+      fireEvent.keyDown(scriptTextarea, { key: "Enter", code: "Enter" });
+      fireEvent.keyDown(scriptTextarea, {
+        key: "Enter",
+        code: "Enter",
+        ctrlKey: true,
+      });
+      expect(client.nudgeProgress).toHaveBeenCalledTimes(callsBeforeGuards);
+
+      // Clicking a control button (e.g. Top) and then pressing Enter advances 1 line instead of re-clicking Top
+      const topButton = screen.getByRole("button", { name: /^Top$/i });
+      await user.click(topButton);
+      expect(client.resetPlayback).toHaveBeenCalledTimes(1);
+      await user.keyboard("{Enter}");
+      expect(client.resetPlayback).toHaveBeenCalledTimes(1);
+      expect(client.nudgeProgress).toHaveBeenCalledTimes(callsBeforeGuards + 1);
+      expect(client.nudgeProgress).toHaveBeenLastCalledWith(
+        expected.lineDeltaProgress,
+      );
+
+      // Opening Read Testing modal suspends global Enter navigation
+      await user.click(
+        screen.getByRole("button", { name: /Open Read Testing/i }),
+      );
+      fireEvent.keyDown(window, { key: "Enter", code: "Enter" });
+      fireEvent.keyDown(window, {
+        key: "Enter",
+        code: "Enter",
+        ctrlKey: true,
+      });
+      expect(client.nudgeProgress).toHaveBeenCalledTimes(callsBeforeGuards + 1);
     } finally {
       scrollHeightSpy.mockRestore();
     }

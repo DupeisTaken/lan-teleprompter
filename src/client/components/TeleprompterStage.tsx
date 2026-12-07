@@ -43,6 +43,7 @@ export interface TeleprompterStageProps {
   isPlaying: boolean;
   manualMode: boolean;
   onManualSeek?: (progress: number) => void;
+  onTextHeightChange?: (textHeightPx: number) => void;
   /**
    * Inner margin around the fitted aspect-locked frame.
    * Use `0` for fullscreen `/display` (edge-to-edge on matching screens,
@@ -80,6 +81,7 @@ export function TeleprompterStage({
   isPlaying,
   manualMode,
   onManualSeek,
+  onTextHeightChange,
   mattePadding = 0,
   showOverflowContext = false,
   defaultContainerSize = { width: 1280, height: 720 },
@@ -91,6 +93,16 @@ export function TeleprompterStage({
   const [containerSize, setContainerSize] = useState(defaultContainerSize);
   const [measuredTextHeight, setMeasuredTextHeight] = useState(900);
   const [dragProgress, setDragProgress] = useState<number | null>(null);
+
+  const handleTextHeightChange = useCallback(
+    (nextTextHeightPx: number) => {
+      if (showOverflowContext) {
+        setMeasuredTextHeight(nextTextHeightPx);
+      }
+      onTextHeightChange?.(nextTextHeightPx);
+    },
+    [onTextHeightChange, showOverflowContext],
+  );
 
   const measure = useCallback(() => {
     const well = wellRef.current;
@@ -335,9 +347,7 @@ export function TeleprompterStage({
             virtualHeight={stageSize.height}
             interactionScale={stageScale}
             onManualSeek={onManualSeek}
-            onTextHeightChange={
-              showOverflowContext ? setMeasuredTextHeight : undefined
-            }
+            onTextHeightChange={handleTextHeightChange}
             onDragProgressChange={
               showOverflowContext ? setDragProgress : undefined
             }

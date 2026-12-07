@@ -14,6 +14,7 @@ import {
   computeFontSizePx,
   computeMinLinesPerScreen,
   computePreviewContextLines,
+  computeScrollStepProgress,
   computeVirtualStageSize,
   estimateWordsOnScreen,
   estimateWordsPerLine,
@@ -321,5 +322,68 @@ describe("display geometry and lines-per-screen sizing", () => {
       "Two",
       "Three",
     ]);
+  });
+
+  it("computes exact 1-line and 1-screen scroll progress deltas matching canvas translateY geometry", () => {
+    const base = {
+      stageHeightPx: REFERENCE_STAGE_HEIGHT,
+      linesPerScreen: 6,
+      lineHeight: 1.35,
+      textHeightPx: 5400, // 30 lines at 180px each
+    };
+
+    const steps = computeScrollStepProgress(base);
+    // lineHeightPx = 1080 / 6 = 180, maxScrollPx = 5400 - 180 = 5220
+    expect(steps.lineDeltaProgress).toBeCloseTo(180 / 5220, 8);
+    expect(steps.screenDeltaProgress).toBeCloseTo(1080 / 5220, 8);
+    expect(steps.screenDeltaProgress).toBeCloseTo(
+      steps.lineDeltaProgress * 6,
+      8,
+    );
+
+    // Applying those deltas moves translateY by exactly -1 line and -1 full screen
+    const atStart = computeCanvasVerticalLayout({
+      ...base,
+      readingGuideOffsetPct: 36,
+      progress: 0,
+    });
+    const afterOneLine = computeCanvasVerticalLayout({
+      ...base,
+      readingGuideOffsetPct: 36,
+      progress: steps.lineDeltaProgress,
+    });
+    const afterOneScreen = computeCanvasVerticalLayout({
+      ...base,
+      readingGuideOffsetPct: 36,
+      progress: steps.screenDeltaProgress,
+    });
+
+    expect(atStart.translateY - afterOneLine.translateY).toBeCloseTo(
+      atStart.lineHeightPx,
+      6,
+    );
+    expect(atStart.translateY - afterOneScreen.translateY).toBeCloseTo(
+      REFERENCE_STAGE_HEIGHT,
+      6,
+    );
+
+    // Short scripts clamp progress deltas cleanly within (0, 1] for playback:nudge protocol validity
+    const shortSteps = computeScrollStepProgress({
+      stageHeightPx: REFERENCE_STAGE_HEIGHT,
+      linesPerScreen: 6,
+      lineHeight: 1.35,
+      textHeightPx: 720, // 4 lines -> maxScrollPx = 540 < 1080
+    });
+    expect(shortSteps.lineDeltaProgress).toBeCloseTo(180 / 540, 8);
+    expect(shortSteps.screenDeltaProgress).toBe(1);
+
+    const tinySteps = computeScrollStepProgress({
+      stageHeightPx: REFERENCE_STAGE_HEIGHT,
+      linesPerScreen: 6,
+      lineHeight: 1.35,
+      textHeightPx: 1,
+    });
+    expect(tinySteps.lineDeltaProgress).toBe(1);
+    expect(tinySteps.screenDeltaProgress).toBe(1);
   });
 });
