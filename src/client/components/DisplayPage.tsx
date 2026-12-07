@@ -15,6 +15,10 @@ import {
   type TeleprompterClientApi,
 } from "../hooks/useTeleprompterClient.js";
 import { useWakeLock } from "../hooks/useWakeLock.js";
+import {
+  handleTeleprompterEnterKey,
+  isEditableEventTarget,
+} from "../lib/keyboard.js";
 import { TeleprompterStage } from "./TeleprompterStage.js";
 
 export interface DisplayWorkspaceProps {
@@ -37,6 +41,10 @@ export function DisplayWorkspace({ client }: DisplayWorkspaceProps) {
 
   const [hudVisible, setHudVisible] = useState(true);
   const hudTimerRef = useRef<number | null>(null);
+  const textHeightRef = useRef(900);
+  const handleTextHeightChange = useCallback((heightPx: number) => {
+    textHeightRef.current = heightPx;
+  }, []);
 
   const revealHud = useCallback(() => {
     setHudVisible(true);
@@ -60,7 +68,19 @@ export function DisplayWorkspace({ client }: DisplayWorkspaceProps) {
   // Keyboard & clicker controls on fullscreen display
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!snapshot) return;
+      if (!snapshot || event.defaultPrevented || event.isComposing) return;
+      if (isEditableEventTarget(event.target)) return;
+
+      if (
+        handleTeleprompterEnterKey(event, {
+          display: snapshot.display,
+          textHeightPx: textHeightRef.current,
+          onNudge: client.nudgeProgress,
+        })
+      ) {
+        return;
+      }
+
       if (event.code === "Space") {
         event.preventDefault();
         client.setPlayback({ isPlaying: !snapshot.playback.isPlaying });
@@ -142,6 +162,7 @@ export function DisplayWorkspace({ client }: DisplayWorkspaceProps) {
         isPlaying={snapshot.playback.isPlaying}
         manualMode={snapshot.playback.manualMode}
         onManualSeek={(next) => client.seekProgress(next)}
+        onTextHeightChange={handleTextHeightChange}
         mattePadding={0}
         defaultContainerSize={{ width: 1280, height: 720 }}
         screenTestId="display-screen"

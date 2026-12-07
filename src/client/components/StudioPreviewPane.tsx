@@ -36,6 +36,7 @@ export interface StudioPreviewPaneProps {
   onReset: () => void;
   onManualSeek: (progress: number) => void;
   onUpdateDisplay: (patch: DisplaySettingsPatch) => void;
+  onTextHeightChange?: (textHeightPx: number) => void;
 }
 
 export function StudioPreviewPane({
@@ -45,6 +46,7 @@ export function StudioPreviewPane({
   onReset,
   onManualSeek,
   onUpdateDisplay,
+  onTextHeightChange,
 }: StudioPreviewPaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -218,6 +220,7 @@ export function StudioPreviewPane({
         isPlaying={snapshot.playback.isPlaying}
         manualMode={snapshot.playback.manualMode}
         onManualSeek={onManualSeek}
+        onTextHeightChange={onTextHeightChange}
         mattePadding="responsive"
         showOverflowContext={showOverflowContext}
         defaultContainerSize={{ width: 640, height: 360 }}
@@ -310,8 +313,14 @@ export function StudioPreviewPane({
           aria-label="Teleprompter preview scroll position"
           className="studio-range flex-1"
         />
-        <span className="hidden text-[11px] text-zinc-500 sm:inline">
-          Wheel or drag to scrub
+        <span
+          className="hidden text-[11px] text-zinc-500 sm:inline"
+          title="Enter: +1 line (Shift+Enter: -1 line) · Ctrl+Enter: next screen (Ctrl+Shift+Enter: previous screen) · Wheel or drag to scrub"
+        >
+          <span className="hidden xl:inline">
+            Enter: +1 line · Ctrl+Enter: next screen ·{" "}
+          </span>
+          Drag/wheel to scrub
         </span>
       </div>
     </section>

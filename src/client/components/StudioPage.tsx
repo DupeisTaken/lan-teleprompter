@@ -1,10 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { analyzeSpeech } from "../../shared/pace.js";
 import { useRafProgress } from "../hooks/useRafProgress.js";
 import {
   useTeleprompterClient,
   type TeleprompterClientApi,
 } from "../hooks/useTeleprompterClient.js";
+import {
+  handleTeleprompterEnterKey,
+  isEditableEventTarget,
+} from "../lib/keyboard.js";
 import { ControlPanel } from "./ControlPanel.js";
 import { LanConnectModal } from "./LanConnectModal.js";
 import { ReadTestModal } from "./ReadTestModal.js";
@@ -24,6 +28,10 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
     Record<string, number>
   >({});
   const [configError, setConfigError] = useState<string | null>(null);
+  const textHeightRef = useRef(900);
+  const handleTextHeightChange = useCallback((heightPx: number) => {
+    textHeightRef.current = heightPx;
+  }, []);
 
   const weightedWords = snapshot
     ? analyzeSpeech(snapshot.liveContent).weightedWords
@@ -38,14 +46,20 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!snapshot || readTestOpen || lanModalOpen) return;
-      const target = event.target as HTMLElement | null;
-      const tag = target?.tagName?.toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      if (event.defaultPrevented || event.isComposing) return;
+      if (isEditableEventTarget(event.target)) return;
 
       if (event.code === "Space") {
         event.preventDefault();
         client.setPlayback({ isPlaying: !snapshot.playback.isPlaying });
+        return;
       }
+
+      handleTeleprompterEnterKey(event, {
+        display: snapshot.display,
+        textHeightPx: textHeightRef.current,
+        onNudge: client.nudgeProgress,
+      });
     };
 
     window.addEventListener("keydown", onKeyDown);
@@ -127,6 +141,7 @@ export function StudioWorkspace({ client }: StudioWorkspaceProps) {
           onReset={client.resetPlayback}
           onManualSeek={(next) => client.seekProgress(next)}
           onUpdateDisplay={client.updateDisplay}
+          onTextHeightChange={handleTextHeightChange}
         />
       </main>
 

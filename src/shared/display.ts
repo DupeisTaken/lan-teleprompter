@@ -104,6 +104,11 @@ export interface CanvasVerticalLayout {
   hasOverflowAfter: boolean;
 }
 
+export interface ScrollStepProgress {
+  lineDeltaProgress: number;
+  screenDeltaProgress: number;
+}
+
 function resolveSafeLineHeight(lineHeight: number, fallback = 1.35): number {
   return Number.isFinite(lineHeight) && lineHeight > 0
     ? Math.min(MAX_LINE_HEIGHT, Math.max(MIN_LINE_HEIGHT, lineHeight))
@@ -405,5 +410,35 @@ export function computeCanvasVerticalLayout(options: {
     translateY,
     hasOverflowBefore: textTopEdge < -1,
     hasOverflowAfter: textBottomEdge > safeHeight + 1,
+  };
+}
+
+/**
+ * Computes normalized progress deltas (`(0, 1]`) for stepping the teleprompter
+ * by one line (`lineHeightPx`) or one full screen (`stageHeightPx`) using the
+ * exact same vertical scroll geometry as `TeleprompterCanvas`.
+ */
+export function computeScrollStepProgress(options: {
+  stageHeightPx: number;
+  linesPerScreen: number;
+  lineHeight: number;
+  textHeightPx: number;
+}): ScrollStepProgress {
+  const safeStageHeight =
+    Number.isFinite(options.stageHeightPx) && options.stageHeightPx > 0
+      ? options.stageHeightPx
+      : REFERENCE_STAGE_HEIGHT;
+  const layout = computeCanvasVerticalLayout({
+    stageHeightPx: safeStageHeight,
+    linesPerScreen: options.linesPerScreen,
+    lineHeight: options.lineHeight,
+    readingGuideOffsetPct: 36,
+    textHeightPx: options.textHeightPx,
+    progress: 0,
+  });
+
+  return {
+    lineDeltaProgress: Math.min(1, layout.lineHeightPx / layout.maxScrollPx),
+    screenDeltaProgress: Math.min(1, safeStageHeight / layout.maxScrollPx),
   };
 }
